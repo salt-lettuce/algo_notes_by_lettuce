@@ -40,6 +40,12 @@ window.NAV_DATA = [
     ]
   },
   {
+    title: "AtCoder ABC",
+    path: "abc/",
+    desc: "ABC の成績・提出コード・未正答問題の解説"
+    // 各コンテストのページは assets/abc-data.js から自動でサイドバーに入る
+  },
+  {
     title: "ライブラリ",
     path: "library/",
     desc: "コンテストで使う自作コード(参照URL付き)"

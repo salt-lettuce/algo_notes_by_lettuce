@@ -8,6 +8,16 @@
   var PATH = body.getAttribute("data-path") || "";
   var HLJS = "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/";
 
+  // ---- ABC の各コンテストをサイドバーに追加(assets/abc-data.js) ----
+  if (window.ABC_DATA) {
+    NAV.forEach(function (node) {
+      if (node.path !== "abc/") return;
+      node.children = window.ABC_DATA.slice()
+        .sort(function (a, b) { return b.number - a.number; })
+        .map(function (c) { return { title: "ABC " + c.number, path: "abc/" + c.id + "/", desc: c.date }; });
+    });
+  }
+
   function store(key, value) {
     try {
       if (value === undefined) return localStorage.getItem(key);
@@ -160,6 +170,27 @@
     applyTheme(next);
   });
 
+  // ---- タブ: <div class="tabs"><div class="tab" data-label="名前">…</div>…</div> ----
+  Array.prototype.forEach.call(main.querySelectorAll(".tabs"), function (box) {
+    var tabs = Array.prototype.filter.call(box.children, function (c) { return c.classList.contains("tab"); });
+    var bar = el("div", { class: "tab-bar", role: "tablist" });
+    var buttons = tabs.map(function (tab, i) {
+      var b = el("button", { type: "button", role: "tab", text: tab.getAttribute("data-label") || "タブ" + (i + 1) });
+      b.addEventListener("click", function () { select(i); });
+      bar.appendChild(b);
+      return b;
+    });
+    function select(i) {
+      tabs.forEach(function (tab, j) { tab.hidden = i !== j; });
+      buttons.forEach(function (b, j) {
+        b.classList.toggle("active", i === j);
+        b.setAttribute("aria-selected", i === j ? "true" : "false");
+      });
+    }
+    box.insertBefore(bar, box.firstChild);
+    select(0);
+  });
+
   // ---- コピーボタン(出力欄以外のコード) ----
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
@@ -205,6 +236,11 @@
   // ---- 図 ----
   if (document.querySelector("[data-diagram]")) {
     document.body.appendChild(el("script", { src: ROOT + "assets/diagram.js" }));
+  }
+
+  // ---- ABC の記録 ----
+  if (document.querySelector("[data-abc-table], [data-abc-summary], [data-abc-problem]")) {
+    document.body.appendChild(el("script", { src: ROOT + "assets/abc.js" }));
   }
 
   // ---- 数式 ----
