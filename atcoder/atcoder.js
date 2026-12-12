@@ -3,6 +3,19 @@
   "use strict";
 
   var DATA = window.ATCODER_DATA || { contests: [] };
+  // tools/abc_tool.py で記録したコンテスト(abc/abcNNN/ に提出コードと解説がある)
+  var RECORDS = {};
+  (window.ABC_DATA || []).forEach(function (r) { RECORDS[r.id] = r; });
+
+  // 問題のリンク先: 記録したコンテストは abc/abcNNN/#X,それ以外は atcoder/abcNNN/x/
+  function problemLink(c, p) {
+    var r = RECORDS[c.id];
+    if (!r) return { href: c.id + "/" + p.index.toLowerCase() + "/", written: p.written };
+    var rp = r.problems.filter(function (q) { return q.index === p.index; })[0] || {};
+    // 記録では E 問題までと,AC した問題に解説を書く
+    var covered = (p.index.length === 1 && p.index <= "E") || rp.status === "ac" || rp.status === "upsolved";
+    return { href: "../abc/" + c.id + "/#" + p.index, written: r.writeup === "done" && covered };
+  }
   var COLORS = ["gray", "brown", "green", "cyan", "blue", "yellow", "orange", "red"];
 
   function el(tag, attrs, children) {
@@ -65,9 +78,9 @@
     var info = el("span", { class: "ac-muted" });
     var clear = el("button", { type: "button", class: "ac-clear", text: "絞り込み解除" });
     var legend = el("div", { class: "ac-legend" }, [
-      el("span", null, [el("i", { class: "sw st-ac" }), STATUS.ac]),
-      el("span", null, [el("i", { class: "sw st-late" }), STATUS.late]),
-      el("span", null, [el("i", { class: "sw st-wa" }), STATUS.wa]),
+      el("span", null, [el("i", { class: "sw ac-st-ac" }), STATUS.ac]),
+      el("span", null, [el("i", { class: "sw ac-st-late" }), STATUS.late]),
+      el("span", null, [el("i", { class: "sw ac-st-wa" }), STATUS.wa]),
       el("span", { text: "✎ 解説を書いた問題" }),
       el("span", { text: "得点 ? : " + STATUS.unknown })
     ]);
@@ -104,18 +117,21 @@
       tr.appendChild(el("td", { class: "ac-contest" }, [
         el("a", { href: "https://atcoder.jp/contests/" + c.id, title: c.name, text: c.id.toUpperCase() }),
         el("br"),
-        el("small", { class: "ac-muted", text: c.start })
+        el("small", { class: "ac-muted", text: c.start }),
+        RECORDS[c.id] ? el("br") : null,
+        RECORDS[c.id] ? el("a", { class: "ac-record", href: "../abc/" + c.id + "/", text: "✎ 記録" }) : null
       ]));
       var cells = [];
       for (var i = 0; i < cols; i++) {
         var p = c.problems[i];
         if (!p) { tr.appendChild(el("td", { class: "ac-prob ac-empty" })); continue; }
-        var td = el("td", { class: "ac-prob" + (p.status ? " st-" + p.status : ""), title: STATUS[p.status] || null }, [
+        var link = problemLink(c, p);
+        var td = el("td", { class: "ac-prob" + (p.status ? " ac-st-" + p.status : ""), title: STATUS[p.status] || null }, [
           el("a", {
-            class: "ac-pname" + (p.written ? " written" : ""),
-            href: c.id + "/" + p.index.toLowerCase() + "/",
+            class: "ac-pname" + (link.written ? " written" : ""),
+            href: link.href,
             title: p.index + " - " + p.name
-          }, [(p.written ? "✎ " : "") + p.name]),
+          }, [(link.written ? "✎ " : "") + p.name]),
           diffView(p),
           el("div", { class: "ac-ptags" }, p.tags.map(function (t) { return tagButton(t); }))
         ]);

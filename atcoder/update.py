@@ -190,6 +190,7 @@ STUB = """<!doctype html>
 <pre><code class="language-python"># まだ書いていません
 </code></pre>
 
+<script src="../../../assets/abc-data.js"></script>
 <script src="../../../assets/nav-data.js"></script>
 <script src="../../../assets/site.js"></script>
 <script src="../../data.js"></script>
@@ -282,7 +283,9 @@ def main():
                     auto[pid] = found
                     save_json(auto_path, auto)
             name = info.get("name", pid)
-            stubs += ensure_stub(cid, idx, pid, f"{cid.upper()} {idx} - {name}")
+            # tools/abc_tool.py で記録したコンテストは abc/<contest>/ に解説があるので雛形を作らない
+            if not (HERE.parent / "abc" / cid / "index.html").exists():
+                stubs += ensure_stub(cid, idx, pid, f"{cid.upper()} {idx} - {name}")
             rows.append({
                 "id": pid,
                 "index": idx,

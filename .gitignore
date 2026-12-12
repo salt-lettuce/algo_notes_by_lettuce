@@ -1,0 +1,5 @@
+tools/.cache/
+tools/.atcoder_session
+__pycache__/
+*.html.bak
+tools/abc_local.json

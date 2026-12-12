@@ -46,8 +46,8 @@
 <figure class="diagram" data-diagram>
 <script type="application/json">
 {
- "type": "graph", "width": 480, "height": 260,
- "vertices": [[40,130], [170,40], [170,220], [310,40], [310,220], [440,130]],
+ "type": "graph",
+ "pos": [[0,0.9], [1.3,0], [1.3,1.8], [2.7,0], [2.7,1.8], [4,0.9]],
  "edges": [[0,1,3], [0,2,5], [1,2,4], [1,3,6], [2,3,7], [2,4,2], [3,4,8], [3,5,1], [4,5,9]],
  "steps": [{"ehl": {"use": ["0-1", "1-2", "1-3", "2-4", "3-5"]}}]
 }
@@ -77,8 +77,8 @@
 <figure class="diagram" data-diagram>
 <script type="application/json">
 {
- "type": "graph", "width": 480, "height": 260,
- "vertices": [[40,130], [170,40], [170,220], [310,40], [310,220], [440,130]],
+ "type": "graph",
+ "pos": [[0,0.9], [1.3,0], [1.3,1.8], [2.7,0], [2.7,1.8], [4,0.9]],
  "edges": [[0,1,3], [0,2,5], [1,2,4], [1,3,6], [2,3,7], [2,4,2], [3,4,8], [3,5,1], [4,5,9]],
  "legend": [["edge cur", "注目中"], ["edge use", "採用した辺"], ["edge rej", "捨てた辺"]],
  "steps": [
@@ -126,8 +126,8 @@ $\alpha$ はアッカーマン関数の逆関数で,実用上は定数とみな�
 <figure class="diagram" data-diagram>
 <script type="application/json">
 {
- "type": "graph", "width": 480, "height": 260,
- "vertices": [[40,130], [170,40], [170,220], [310,40], [310,220], [440,130]],
+ "type": "graph",
+ "pos": [[0,0.9], [1.3,0], [1.3,1.8], [2.7,0], [2.7,1.8], [4,0.9]],
  "edges": [[0,1,3], [0,2,5], [1,2,4], [1,3,6], [2,3,7], [2,4,2], [3,4,8], [3,5,1], [4,5,9]],
  "legend": [["use", "木に入った頂点"], ["edge cur", "取り出した辺"], ["edge use", "採用した辺"], ["edge ref", "キューの中の辺"], ["edge rej", "捨てた辺"]],
  "steps": [
@@ -298,6 +298,7 @@ print(total)</code></pre>
 <li>グラフが連結でないと全域木は存在しないので,採用した辺が $N-1$ 本あるかを確認します.</li>
 </ul>
 
+<script src="../../assets/abc-data.js"></script>
 <script src="../../assets/nav-data.js"></script>
 <script src="../../assets/site.js"></script>
 </body>

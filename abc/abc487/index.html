@@ -1,0 +1,509 @@
+<!doctype html>
+<!-- tools/abc_tool.py が作ったページ.「abc:submission:X」の印で囲まれた部分は再取得のときに上書きされる -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABC 487 | Algorithm Notes</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../" data-path="abc/abc487/">
+
+<h1>ABC 487</h1>
+<p class="lead">AtCoder Beginner Contest 487(2026-12-05)の記録です.</p>
+<p><a href="https://atcoder.jp/contests/abc487">コンテスト</a> / <a href="https://atcoder.jp/contests/abc487/editorial">解説一覧</a> / <a href="https://atcoder.jp/contests/abc487/submissions?f.User=salt_lettuce">自分の提出</a></p>
+<div data-abc-summary></div>
+
+<h2>振り返り</h2>
+<p>A, B, D の 3 問を解いて 700 点,2608 位,パフォーマンス 1156 でレートは +48 でした.C はコンテスト中に RE が 2 回出て通せず,先に D(難易度 1200)を通せたのが大きかったです.C は終了の約 2 分後に AC しました.</p>
+<p>次に活かすこと:</p>
+<ul>
+<li><strong>C</strong>:グリッドを 1 歩動くと $i+j$ の偶奇が必ず変わる(市松模様).「何番目に食べるか」の偶奇はマスの位置で決まるので,状態を増やさない普通の BFS で解ける.</li>
+<li><strong>E</strong>:9 だけからなる数は $10^k-1$ と式にする.「割り切れるか」は $10^k \bmod A$ の周期(位数)で決まり,K 番目は周期を使って割り算で求める.</li>
+</ul>
+
+<h2 id="A">A - Inch</h2>
+<div data-abc-problem="A"></div>
+
+<h3>コード</h3>
+<div class="tabs">
+<div class="tab" data-label="書き直したコード">
+<pre><code class="language-python">a, b = map(int, input().split())
+
+# 1 インチ = 2.54 cm.小数を避けるため,両辺を 100 倍して整数で比べる
+print("A" if a * 254 &gt; b * 100 else "B")</code></pre>
+</div>
+<div class="tab" data-label="コンテスト中の提出">
+<!-- abc:submission:A -->
+<pre><code class="language-python">A,B = map(int,input().split())
+print("A" if A*2.54 &gt; B else "B")</code></pre>
+<!-- /abc:submission:A -->
+</div>
+</div>
+
+<h3>解き方・書き直しのポイント</h3>
+<p>$A$ インチを cm に直した $2.54A$ と $B$ を比べるだけです.</p>
+<ul>
+<li>小数の比較をやめて,両辺を 100 倍した <code>a * 254 &gt; b * 100</code> で比べるようにした.今回の制約では小数でも正しく動くが,整数にしておけば浮動小数点の誤差を考えなくてよい.</li>
+<li>変数名を小文字にした(大文字は定数に見えるため).</li>
+</ul>
+
+<h2 id="B">B - D/vided by 2</h2>
+<div data-abc-problem="B"></div>
+
+<h3>コード</h3>
+<div class="tabs">
+<div class="tab" data-label="書き直したコード">
+<pre><code class="language-python">a, b = map(int, input().split())
+
+# 満足度の和は a + a/2 + a/4 + ... &lt; 2a なので,b &gt;= 2a なら何枚食べても届かない
+if b &gt;= 2 * a:
+    print(-1)
+else:
+    total = 0  # これまでの満足度の和
+    cur = a    # 次に食べるパンの満足度
+    count = 0  # 食べた枚数
+    while total &lt; b:
+        total += cur
+        cur /= 2
+        count += 1
+    print(count)</code></pre>
+</div>
+<div class="tab" data-label="コンテスト中の提出">
+<!-- abc:submission:B -->
+<pre><code class="language-python">from collections import deque, defaultdict, Counter
+from itertools import permutations, combinations, accumulate
+from heapq import heappush, heappop
+from bisect import bisect_left, bisect_right
+import math
+
+import sys
+input = sys.stdin.readline
+sys.setrecursionlimit(2000)
+
+MOD = 998244353
+
+from atcoder.string import suffix_array
+from atcoder.segtree import SegTree
+# ----------ここからが天ぷら----------
+def cal(now,sum,cnt):
+    if cnt == 1500:
+        return -1
+    elif sum &gt;= B:
+        return cnt
+    return cal(now/2,sum + now/2,cnt+1)
+
+A,B = map(int,input().split())
+if B &gt;= A*2:
+    print(-1)
+else:
+    print(cal(A,A,1))</code></pre>
+<!-- /abc:submission:B -->
+</div>
+</div>
+
+<h3>解き方・書き直しのポイント</h3>
+<p>パンの満足度は $A, \frac{A}{2}, \frac{A}{4}, \ldots$ で,和は $2A$ に近づくものの $2A$ にはなりません.よって $B \geq 2A$ なら $-1$,そうでなければ和が $B$ 以上になるまで 1 枚ずつ足していき,その枚数を答えます.</p>
+<ul>
+<li>再帰関数 <code>cal</code> を <code>while</code> ループにした.ループなら再帰の深さの上限(<code>setrecursionlimit</code>)を気にしなくてよい.</li>
+<li>「1500 回で打ち切る」処理を削除した.先に $B \geq 2A$ を除いているので $B \leq 2A-1$ であり,$k$ 枚食べたときの和 $2A - \frac{A}{2^{k-1}}$ は $2^{k-1} \geq A$ になれば $B$ に届く.$A \leq 100$ なので高々 8 枚で必ず終わる.</li>
+<li>引数名 <code>sum</code> は組み込み関数 <code>sum</code> を隠してしまうので <code>total</code> にした.使っていない import(テンプレート部分)も削除.</li>
+</ul>
+
+<h2 id="C">C - Melonpan</h2>
+<div data-abc-problem="C"></div>
+
+<h3>考え方</h3>
+<p>マスを 0 始まりで $(i, j)$ と書き,左上を $(0, 0)$,右下を $(N-1, N-1)$ とします.</p>
+<p><strong>観察:何番目に食べるかの偶奇は,マスの位置だけで決まる.</strong><br>
+隣のマスへ 1 歩動くと,$i$ か $j$ のどちらかが 1 だけ変わるので,$i+j$ の偶奇が必ず入れ替わります(チェス盤の白黒のように,隣り合うマスは必ず色が違う).1 番目に食べる $(0, 0)$ は $i+j=0$(偶数)なので,</p>
+<ul>
+<li>$i+j$ が偶数のマスは,どんな順番で来ても必ず<strong>奇数番目</strong>に食べる</li>
+<li>$i+j$ が奇数のマスは,どんな順番で来ても必ず<strong>偶数番目</strong>に食べる</li>
+</ul>
+<p>となります.すると「次に食べてよいマス」は,これまでの経路に関係なく今いるマスだけで決まります.</p>
+<ul>
+<li>$i+j$ が偶数のマスの次(偶数番目):隣のマスのうち,<strong>かたさが小さい</strong>マス</li>
+<li>$i+j$ が奇数のマスの次(奇数番目):隣のマスのうち,<strong>かたさが大きい</strong>マス</li>
+</ul>
+<p>つまり,この「次に食べてよい」関係を辺とする<strong>有向グラフ</strong>の上で,$(0,0)$ から $(N-1,N-1)$ への最短経路を求める問題になります.辺の本数 + 1 が食べたマスの個数です.</p>
+<p><strong>「まだ食べていないマス」の条件は無視してよい.</strong><br>
+最短経路は同じマスを 2 回通りません.もし 2 回通るなら,1 回目と 2 回目の間の回り道を削ればもっと短い経路になり,最短であることに反するからです.よって,再訪の禁止を考えずに最短経路を求めても,その経路は自然に条件をみたします.到達できなければ答えは $-1$ です.</p>
+
+<h3>使うアルゴリズム</h3>
+<p><a href="../../graph/bfs/">BFS(幅優先探索)</a>を使います.辺の重みはすべて 1(1 歩で 1 マス食べる)なので,BFS ではじめて到達したときの距離が最短距離です.</p>
+<ul>
+<li>グラフを先に作る必要はなく,キューから取り出したマスの上下左右について,その場でかたさの大小を確かめて進めるか判定します.</li>
+<li><code>dist[i][j]</code> を「$(i,j)$ を食べた時点での食べたマスの個数」とし,<code>dist[0][0] = 1</code> から始めると,<code>dist[N-1][N-1]</code> がそのまま答え(未到達なら $-1$)になります.</li>
+</ul>
+
+<h3>計算量</h3>
+<p>頂点(マス)は $N^2$ 個,各マスから出る辺は高々 4 本なので,BFS は時間 $O(N^2)$,メモリも <code>dist</code> の $O(N^2)$ です.$N \leq 500$ なのでマスは最大 25 万個で,Python でも十分間に合います(500×500 で全マスに到達するケースを手元で試して約 0.4 秒).</p>
+
+<h3>解法の思いつき方</h3>
+<ul>
+<li>「マス目」「隣へ移動」「個数の最小値」がそろったら,まずグリッド上の BFS を疑います.</li>
+<li>邪魔になるのは「何番目か(偶奇)」と「まだ食べていない」の 2 つの条件です.偶奇は,状態に加えて頂点を $(i, j, \text{偶奇})$ の $2N^2$ 個にした BFS でも扱えます(自分のコンテスト後の AC コードはこの方法).さらに<strong>グリッドでは 1 歩ごとに $i+j$ の偶奇が変わる</strong>という典型を知っていれば,偶奇は位置から決まり,状態を増やす必要がないと気づけます.</li>
+<li>「同じ場所に 2 回行けない」という条件は,最短経路を求める問題では自然にみたされることが多いです.まず条件を外して解き,外しても答えが変わらないことを確かめる,という考え方は他の問題でも使えます.</li>
+</ul>
+
+<h3>コード</h3>
+<div class="tabs">
+<div class="tab" data-label="解説をもとにしたコード">
+<pre><code class="language-python">import sys
+from collections import deque
+
+
+def main():
+    input = sys.stdin.readline
+    n = int(input())
+    a = [list(map(int, input().split())) for _ in range(n)]
+
+    # dist[i][j]: マス (i, j) を食べた時点での,食べたマスの個数の最小値(未到達は -1)
+    dist = [[-1] * n for _ in range(n)]
+    dist[0][0] = 1
+    que = deque([(0, 0)])
+    while que:
+        i, j = que.popleft()
+        for ni, nj in ((i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1)):
+            if not (0 &lt;= ni &lt; n and 0 &lt;= nj &lt; n) or dist[ni][nj] != -1:
+                continue
+            # (i + j) が偶数のマスは必ず奇数番目に食べるので,次(偶数番目)はかたさが小さいマスへ.
+            # (i + j) が奇数のマスは偶数番目なので,次(奇数番目)はかたさが大きいマスへ.
+            if (i + j) % 2 == 0:
+                ok = a[ni][nj] &lt; a[i][j]
+            else:
+                ok = a[ni][nj] &gt; a[i][j]
+            if ok:
+                dist[ni][nj] = dist[i][j] + 1
+                que.append((ni, nj))
+
+    print(dist[n - 1][n - 1])
+
+
+main()</code></pre>
+</div>
+<div class="tab" data-label="コンテスト中の最終提出">
+<!-- abc:submission:C -->
+<pre><code class="language-python">from collections import deque, defaultdict, Counter
+from itertools import permutations, combinations, accumulate
+from heapq import heappush, heappop
+from bisect import bisect_left, bisect_right
+import math
+
+import sys
+input = sys.stdin.readline
+sys.setrecursionlimit(2000)
+
+MOD = 998244353
+
+from atcoder.string import suffix_array
+from atcoder.segtree import SegTree
+# ----------ここからが天ぷら----------
+
+N = int(input())
+A = [list(map(int,input().split())) for _ in range(N)]
+
+visited = [[False]*N for _ in range(N)]
+ans = [float('inf')]
+
+def dfs(x,y,cnt,odd):
+    # print(f"now:({x},{y}),cnt:{cnt},odd:{odd}")
+    visited[x][y] = True
+    if x == N-1 and y == N-1: # ゴールなら
+        ans[0] = min(ans[0],cnt)
+    else:
+        for nx,ny in ((x+1,y),(x-1,y),(x,y+1),(x,y-1)):
+            if 0 &lt;= nx &lt; N and 0 &lt;= ny &lt; N:
+                if not visited[nx][ny]:
+                    if odd and A[x][y] &lt; A[nx][ny]: # 奇数
+                        dfs(nx,ny,cnt+1,not odd)
+                    elif not odd and A[x][y] &gt; A[nx][ny]: # 偶数
+                        dfs(nx,ny,cnt+1,not odd)
+    visited[x][y] = False
+
+dfs(0,0,1,False)
+print(ans[0] if not ans[0] == float('inf') else -1)</code></pre>
+<!-- /abc:submission:C -->
+</div>
+<div class="tab" data-label="コンテスト後に AC したコード">
+<pre><code class="language-python">from collections import deque, defaultdict, Counter
+from itertools import permutations, combinations, accumulate
+from heapq import heappush, heappop
+from bisect import bisect_left, bisect_right
+import math
+
+import sys
+input = sys.stdin.readline
+sys.setrecursionlimit(2000)
+
+MOD = 998244353
+
+from atcoder.string import suffix_array
+from atcoder.segtree import SegTree
+# ----------ここからが天ぷら----------
+
+N = int(input())
+A = [list(map(int,input().split())) for _ in range(N)]
+
+visited = [[-1]*N for _ in range(N)]
+# print(visited)
+for i in range(N):
+    for j in range(N):
+        # print(j)
+        visited[i][j] = [-1,-1]
+# print(visited)
+ans = -1
+visited[0][0][1] = 1
+que = deque([(0,0,1)]) # (x,y,cnt,odd)
+
+while que:
+    x,y,odd = que.popleft()
+    # print(visited)
+    if x == N-1 and y == N-1:
+        print(visited[x][y][odd])
+        exit()
+    
+    for nx,ny in ((x+1,y),(x-1,y),(x,y+1),(x,y-1)):
+        if 0 &lt;= nx &lt; N and 0 &lt;= ny &lt; N:
+            if visited[nx][ny][odd^1] == -1:
+                if odd and A[x][y] &gt; A[nx][ny]: # つぎ偶数
+                    visited[nx][ny][odd^1] = visited[x][y][odd] + 1
+                    que.append((nx,ny,odd^1))
+                elif odd^1 and A[x][y] &lt; A[nx][ny]: # つぎ奇数
+                    visited[nx][ny][odd^1] = visited[x][y][odd] + 1
+                    que.append((nx,ny,odd^1))
+    
+
+print(-1)</code></pre>
+</div>
+</div>
+
+<h3>自分の提出の間違い</h3>
+<p><strong>RE の原因:再帰が深すぎる.</strong>コンテスト中の提出は,DFS で「まだ食べていないマス」を記録しながら<strong>すべての経路</strong>をたどり,ゴールに着いたときの個数の最小値をとるものでした.経路は最長で $N^2 = 250000$ マスになるので,再帰の深さも最大 25 万になり,<code>sys.setrecursionlimit(2000)</code> の上限を超えて <code>RecursionError</code>(RE)になります.500×500 で全マスを通れる入力を手元で試すと,実際に <code>RecursionError</code> が出ました.</p>
+<p><strong>上限を上げても通らない:経路の数が爆発する.</strong>再帰の上限を $10^6$ に上げても,今度は TLE になります.戻るときに <code>visited</code> を False に戻してすべての経路を数え上げているので,経路の数は $N$ に対して指数的に増えます.全マスを通れる入力で試すと,$N=5$ は 0.3 秒,$N=6$ で <strong>約 15 秒</strong>かかりました.$N=500$ では到底終わりません.</p>
+<p><strong>直し方.</strong>求めたいのは最小の個数(最短経路)なので,すべての経路を調べる必要はありません.BFS なら各マスを 1 回ずつしか調べないので $O(N^2)$ で終わり,再帰も使いません.「まだ食べていないマス」の条件は,上の「考え方」のとおり最短経路では自然にみたされます.コンテスト後の AC コードはこの方針に直したものです.</p>
+<p>ちなみにコンテスト後に AC したコードは,状態を $(x, y, \text{偶奇})$ として BFS するもので,方針は正しいです.各マスで実際に使われるのは偶奇の片方だけ(位置で決まるため)なので,解説のように <code>dist</code> を 1 つにすればもっと簡単に書けます.</p>
+<p>教訓:<strong>「最小の手数」を DFS の全探索で求めようとしたら,BFS にできないか考える.</strong>DFS は「すべての経路を調べる」ので小さい入力でしか使えず,再帰の深さの問題もあります.</p>
+
+<h2 id="D">D - Two stamps</h2>
+<div data-abc-problem="D"></div>
+
+<h3>コード</h3>
+<div class="tabs">
+<div class="tab" data-label="書き直したコード">
+<pre><code class="language-python">import sys
+
+
+def main():
+    input = sys.stdin.readline
+    n, m = map(int, input().split())
+    s = sorted(tuple(map(int, input().split())) for _ in range(n))
+    t = sorted(tuple(map(int, input().split())) for _ in range(m))
+
+    # 行優先の順で,S の最小のマスは T の最小のマスに,S の最大のマスは T の最大のマスに
+    # 重ならなければならないので,ずらし方の候補はこの 2 つだけ
+    move1 = (t[0][0] - s[0][0], t[0][1] - s[0][1])
+    move2 = (t[-1][0] - s[-1][0], t[-1][1] - s[-1][1])
+
+    # 2 回の操作で黒く塗られるマスの集合
+    painted = set()
+    for r, c in s:
+        for dr, dc in (move1, move2):
+            painted.add((r + dr, c + dc))
+
+    # 塗られたマスが T とちょうど一致すれば成功(余分なマスも塗り残しもない)
+    if painted == set(t):
+        print(2)
+        print(*move1)
+        print(*move2)
+    else:
+        print(-1)
+
+
+main()</code></pre>
+</div>
+<div class="tab" data-label="コンテスト中の提出">
+<!-- abc:submission:D -->
+<pre><code class="language-python">from collections import deque, defaultdict, Counter
+from itertools import permutations, combinations, accumulate
+from heapq import heappush, heappop
+from bisect import bisect_left, bisect_right
+from sortedcontainers import SortedList,SortedDict,SortedSet
+import math
+
+import sys
+input = sys.stdin.readline
+sys.setrecursionlimit(2000)
+
+MOD = 998244353
+
+from atcoder.string import suffix_array
+from atcoder.segtree import SegTree
+# ----------ここからが天ぷら----------
+
+N,M = map(int,input().split())
+
+S = [tuple(map(int,input().split())) for _ in range(N)]
+T = [tuple(map(int,input().split())) for _ in range(M)]
+
+S.sort()
+T.sort()
+
+# print(S)
+# print(T)
+
+s1_r,s1_c = S[0]
+s2_r,s2_c = S[-1]
+t1_r,t1_c = T[0]
+t2_r,t2_c = T[-1]
+
+move1 = (t1_r - s1_r,t1_c - s1_c)
+move2 = (t2_r - s2_r,t2_c - s2_c)
+
+visited = defaultdict(lambda: defaultdict(int))
+for r,c in T:
+    visited[r][c] = 1
+
+
+cnt = M
+for r,c in S:
+    for nr,nc in [(r+move1[0],c+move1[1]),(r+move2[0],c+move2[1])]:
+        if visited[nr][nc] == 0: # Tに存在しないマスが移動するとき
+            print(-1)
+            exit()
+        elif visited[nr][nc] == 1: # 初めて移動するとき
+            cnt -= 1
+        visited[nr][nc] += 1
+
+
+
+if cnt != 0: # 塗りきれないなら
+    print(-1)
+else:
+    print(2)
+    print(*move1)
+    print(*move2)</code></pre>
+<!-- /abc:submission:D -->
+</div>
+</div>
+
+<h3>解き方・書き直しのポイント</h3>
+<p>マスを (行, 列) の辞書順(行優先)で比べると,$S$ をずらしても順序は変わりません.$T$ の最小のマスを塗れるのは $S$ の最小のマスだけで,$T$ の最大のマスを塗れるのは $S$ の最大のマスだけなので,ずらし方の候補は「$S$ の最小 → $T$ の最小」「$S$ の最大 → $T$ の最大」に重ねる 2 つに決まります.この 2 回で塗られるマスの集合が $T$ とちょうど一致するかを調べれば答えが出ます(1 回で済む場合も,同じずらし方を 2 回選べばよいので,常に 2 回として出力してよい).計算量はソートが支配的で $O((N+M) \log (N+M))$ です.</p>
+<ul>
+<li>「$T$ にないマスを塗ったら失敗」「$T$ のマスがすべて塗られたか」を,<code>defaultdict</code> の入れ子と残り個数 <code>cnt</code> で数えていたところを,<strong>塗ったマスの集合と $T$ の集合が等しいか</strong>という 1 回の比較にまとめた.判定の意味がそのままコードに表れる.</li>
+<li><code>visited[nr][nc] == 0</code> のように defaultdict を参照するだけで要素が作られてしまう書き方は,思わぬバグのもとなので避けた.</li>
+<li>途中の <code>exit()</code> をやめて <code>main()</code> の最後で 1 回だけ出力するようにした.使っていない変数(<code>s2_r</code> などの展開)や import,デバッグ用の print も削除.</li>
+<li>さらに速くしたいときは,公式解説にあるように $(r, c)$ を整数 $r \times 10^7 + c$ に変換して集合に入れると,タプルより軽くなる.</li>
+</ul>
+
+<h2 id="E">E - D//v//sible</h2>
+<div data-abc-problem="E"></div>
+
+<h3>考え方</h3>
+<p><strong>言い換え.</strong>9 だけからなる正の整数は $9, 99, 999, \ldots$ で,$t$ 桁のものは $10^t - 1$ です.桁数が小さいほど値も小さいので,「条件をみたす $t$ のうち $K$ 番目に小さいもの」を求めれば,答えは $(10^t - 1) \bmod 998244353$ です.</p>
+<p><strong>$A$ で割り切れる条件.</strong>$10^t - 1$ が $A$ の倍数 $\iff$ $10^t \equiv 1 \pmod{A}$ です.</p>
+<ul>
+<li>$A$ が 2 か 5 で割り切れる($\gcd(A, 10) \neq 1$)とき:$10^t - 1$ は奇数で 5 の倍数でもないので,$A$ の倍数になりえません.答えは $-1$ です.</li>
+<li>$\gcd(A, 10) = 1$ のとき:$10^t \bmod A$ を $t = 1, 2, 3, \ldots$ と並べると周期的に繰り返し,いつか 1 になります.はじめて 1 になる $t$ を $g_A$(<strong>10 の位数</strong>)とすると,<br>
+$10^t \equiv 1 \pmod{A} \iff t$ が $g_A$ の倍数<br>
+が成り立ちます.$t = g_A s + r\ (0 \leq r &lt; g_A)$ と書くと $10^t = (10^{g_A})^s \cdot 10^r \equiv 10^r$ で,$g_A$ より小さい $r$ で $10^r \equiv 1$ になるのは $r = 0$ だけだからです.</li>
+</ul>
+<p><strong>$B$ で割り切れない条件.</strong>$B$ についても同じことが言えます.</p>
+<ul>
+<li>$\gcd(B, 10) \neq 1$ のとき:$10^t - 1$ は決して $B$ で割り切れないので,$g_A$ の倍数の $t$ はすべて条件をみたします.$K$ 番目は $t = g_A K$ です.</li>
+<li>$\gcd(B, 10) = 1$ のとき:$B$ の位数 $g_B$ を求め,「$g_A$ の倍数だが $g_B$ の倍数でない $t$」の $K$ 番目を求めます.</li>
+</ul>
+<p><strong>$K$ 番目を式で出す.</strong>$t = g_A x$ とおくと,$g_A x$ が $g_B$ の倍数 $\iff$ $x$ が $\text{step} = \dfrac{g_B}{\gcd(g_A, g_B)}$ の倍数,です.</p>
+<ul>
+<li>$\text{step} = 1$ なら,$g_A$ の倍数はすべて $g_B$ の倍数なので答えは $-1$ です.</li>
+<li>$\text{step} \geq 2$ なら,$x$ は「step の倍数でない正の整数」です.$1, 2, \ldots, \text{step}-1$ は OK,$\text{step}$ は NG,…と,OK が $\text{step}-1$ 個並ぶごとに 1 個抜けるので,$K$ 番目は<br>
+$x = K + \left\lfloor \dfrac{K-1}{\text{step}-1} \right\rfloor$<br>
+です($K$ 番目より前に抜けた個数を足す).</li>
+</ul>
+<p>例(入力例 1, $A=11, B=37, K=3$):$99 = 9 \times 11$ より $g_A = 2$,$999 = 27 \times 37$ より $g_B = 3$,$\text{step} = 3$ です.$x = 1, 2, 4$ なので $t = 2, 4, 8$ で,$99, 9999, 99999999$ となり出力例と一致します.</p>
+
+<h3>使うアルゴリズム</h3>
+<ul>
+<li><strong>乗法的位数(10 の位数)</strong>:$10^t \bmod m$ を $t = 1, 2, \ldots$ と順に計算し,1 になった $t$ が位数です.位数は $m-1$ 以下なので,高々 $10^6$ 回ほどで見つかります.</li>
+<li><strong>最大公約数</strong>:<code>math.gcd</code> で $\gcd(A, 10)$ や $\gcd(g_A, g_B)$ を求めます.</li>
+<li><strong>繰り返し二乗法</strong>:$t$ は最大で $10^6 \times 2 \times 10^{12}$ 程度と巨大ですが,Python の <code>pow(10, t, MOD)</code> は繰り返し二乗法で $O(\log t)$ で計算してくれます.</li>
+<li><strong>「m の倍数でない数」の K 番目</strong>:周期 $m$ の中に OK が $m-1$ 個あることを使って,割り算で位置を求めます.</li>
+</ul>
+
+<h3>計算量</h3>
+<p>位数の計算が $O(A + B)$,それ以外は $O(\log t)$ なので,全体で $O(A + B + \log K)$ です.$A, B \leq 10^6$ なのでループは合計 $2 \times 10^6$ 回以下で,Python でも間に合います($10^6$ 付近の素数で位数が大きいケースを手元で試して約 0.2 秒).メモリは $O(1)$ です.</p>
+
+<h3>解法の思いつき方</h3>
+<ul>
+<li>「9 だけからなる数」「1 だけからなる数(レピュニット)」は $10^k - 1$,$\frac{10^k - 1}{9}$ と<strong>式にする</strong>のが定石です.こうすると桁数 $k$ だけが変数になります.</li>
+<li>「割り切れるか」は mod で考えます.$10^k \bmod A$ は取りうる値が $A$ 通りしかないので,必ず周期的になります(鳩の巣原理).周期が分かれば「どの $k$ で割り切れるか」が「周期の倍数かどうか」に言い換えられます.</li>
+<li>$K \leq 10^{12}$ と大きいので,1 個ずつ数えるのではなく,<strong>周期の中のパターンから割り算で $K$ 番目を出す</strong>方針になります.「〜の倍数だが〜の倍数でない」は典型です.</li>
+<li>答えを「$998244353$ で割ったあまり」で出力させる問題で,答えの数そのものが巨大(桁数が $10^{18}$ 級)なのも,「桁数(指数)を求めて <code>pow</code> で計算する」というヒントになります.</li>
+</ul>
+
+<h3>コード</h3>
+<div class="tabs">
+<div class="tab" data-label="解説をもとにしたコード">
+<pre><code class="language-python">import math
+
+MOD = 998244353
+
+
+def order10(m):
+    """10^k ≡ 1 (mod m) となる最小の正の整数 k(10 の位数).gcd(m, 10) = 1 が前提."""
+    k, x = 1, 10 % m
+    while x != 1:
+        x = x * 10 % m
+        k += 1
+    return k
+
+
+def main():
+    a, b, k = map(int, input().split())
+
+    # 9 だけからなる t 桁の数は 10^t - 1.これが a の倍数になるには gcd(a, 10) = 1 が必要
+    if math.gcd(a, 10) != 1:
+        print(-1)
+        return
+    ga = order10(a)  # 10^t - 1 が a の倍数 ⇔ t が ga の倍数
+
+    if math.gcd(b, 10) != 1:
+        # 10^t - 1 は b で割り切れることがないので,ga の倍数の t がすべて条件をみたす
+        x = k
+    else:
+        gb = order10(b)  # 10^t - 1 が b の倍数 ⇔ t が gb の倍数
+        # t = ga * x と書くと,t が gb の倍数 ⇔ x が step の倍数
+        step = gb // math.gcd(ga, gb)
+        if step == 1:
+            print(-1)  # ga の倍数はすべて gb の倍数でもある
+            return
+        # step の倍数でない正の整数を小さい順に並べたときの k 番目.
+        # step - 1 個ごとに 1 個(step の倍数)が抜けるので,その分だけ後ろにずれる
+        x = k + (k - 1) // (step - 1)
+
+    t = ga * x  # 答えは t 桁の 99...9 = 10^t - 1
+    print((pow(10, t, MOD) - 1) % MOD)
+
+
+main()</code></pre>
+</div>
+</div>
+
+<h2 id="F">F - Uninchet</h2>
+<div data-abc-problem="F"></div>
+
+<!-- 任意: 解説を書くときは A〜E の未正答問題と同じ見出し(考え方 / 使うアルゴリズム / 計算量 / 解法の思いつき方 / コード)で書く -->
+
+<h2 id="G">G - D///v///s///ble</h2>
+<div data-abc-problem="G"></div>
+
+<!-- 任意: 解説を書くときは A〜E の未正答問題と同じ見出し(考え方 / 使うアルゴリズム / 計算量 / 解法の思いつき方 / コード)で書く -->
+
+<script src="../../assets/abc-data.js"></script>
+<script src="../../assets/nav-data.js"></script>
+<script src="../../assets/site.js"></script>
+</body>
+</html>
