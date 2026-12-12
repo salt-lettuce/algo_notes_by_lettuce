@@ -11,18 +11,16 @@ algo-notes/
 │   ├── nav-data.js         ★ サイドバーの構成（ページを増やしたらここに追記）
 │   ├── abc-data.js         AtCoder ABC の記録（tools/abc_tool.py が書き換える）
 │   ├── site.js             ヘッダー・サイドバー・パンくず・子ページ一覧・タブを生成
-│   ├── abc.js              abc/ のコンテストページの成績・正誤バッジを描画
+│   ├── atcoder.js          AtCoder の成績表・記録ページ・解説の雛形の表示（必要なページでだけ読み込まれる）
 │   ├── diagram.js          セグ木・BIT・配列・グラフの図(SVG)をステップ表示
 │   ├── icon.svg            サイトのアイコン（favicon・ヘッダーのロゴ）
 │   └── style.css
 ├── atcoder/
 │   ├── index.html                  成績表（コンテスト回・各問題・パフォーマンス・レート・得点・順位）
-│   ├── atcoder.js                  data.js から成績表・タグの絞り込み・各問題の情報欄を作る
-│   ├── update.py                   ★ data.js を作り直すスクリプト（コンテストに出たら実行）
-│   ├── data.js                     update.py が生成（手で編集しない）
-│   ├── tags-auto.json              自動タグのキャッシュ（update.py が生成）
-│   ├── tags.json                   手で付けるタグ（自動タグを上書き）
-│   └── abc350/d/index.html         各問題の自作解説の雛形（update.py が作る.abc/ に記録したコンテストは作らない）
+│   ├── data.js                     成績表のデータ（tools/atcoder_table.py が生成.手で編集しない）
+│   ├── tags-auto.json              自動タグのキャッシュ（tools/atcoder_table.py が生成）
+│   ├── tags.json                   手で付けるタグ（自動タグを置き換える）
+│   └── abc350/d/index.html         各問題の自作解説の雛形（abc/ に記録したコンテストは作らない）
 ├── data-structure/index.html       分類ページ
 │   ├── fenwick-tree/index.html     アルゴリズムページ（画像は同じフォルダに置く）
 │   ├── segment-tree/index.html
@@ -41,7 +39,11 @@ algo-notes/
 ├── abc/index.html                  atcoder/ への転送（一覧は atcoder/ にまとめた）
 │   └── abc487/index.html           コンテストごとのページ（tools/abc_tool.py が作る）
 ├── library/index.html              ライブラリ（コンテストで使う自作コード.各コード1行目に参照URL）
-├── tools/abc_tool.py               ABC の記録ツール（Python 標準ライブラリのみ）
+├── tools/                          スクリプト（Python 標準ライブラリのみ）
+│   ├── abc_tool.py                 ABC の記録ツール（fetch の最後に成績表も更新する）
+│   ├── atcoder_table.py            成績表 atcoder/data.js を作る
+│   ├── atcoder_common.py           上の2つが使う取得まわりの共通部品
+│   └── abc_config.json             AtCoder のユーザー名（user）と改名前の名前（old_users）
 ├── .claude/skills/abc/SKILL.md     Claude Code で「/abc 487」と打ったときの手順
 └── _template/                      新しいページのひな形（GitHub Pages には公開されない）
     ├── page/index.html             アルゴリズムページ用
@@ -68,20 +70,22 @@ algo-notes/
 分類を増やすときは `_template/category/` をコピーし、`nav-data.js` の一番外側に追加します。
 `<div data-children></div>` を置いたところには子ページのカード一覧が自動で出ます。
 
-## AtCoder の成績表を更新する
+## AtCoder の成績表
 
-コンテストに出たら,リポジトリのルートで次を実行して push します.
+`atcoder/` に,参加した全コンテストの「コンテスト回 | A〜G 問題と難易度 | パフォーマンス | レート | 得点 | 順位」の表を出します.
+コンテストが終わったら下の「AtCoder ABC の記録」の手順(`/abc 487`)で記録すると,最後に成績表も更新されます.成績表だけ更新するときは次を実行します.
 
 ```
-py atcoder/update.py
+python tools/atcoder_table.py
 ```
 
-- 成績（パフォーマンス・レート・順位）は AtCoder の `users/salt_lettuce/history/json`,問題名・難易度・提出は AtCoder Problems から取ります
-- 得点は「コンテスト時間中に AC した問題の配点の合計」です.AtCoder Problems に提出が無いコンテストは「?」になります.アカウント名を変えた場合,改名前の提出は古い名前のまま残っているので,`update.py` の `OLD_USERS` に古い名前を書くと合算します
-- 問題の色は 緑: コンテスト中にAC,青: コンテスト後にAC,黄: 提出したがACなし
-- タグは各問題の公式解説の本文をキーワードで判定して自動で付けます（`update.py` の `TAG_RULES`）.一度付けたタグは `tags-auto.json` に残るので,新しい問題の解説だけ取りに行きます.全部付け直すときは `--retag`,解説を取りに行かないときは `--no-tags`
+- 成績は AtCoder の参加履歴,問題名・難易度・提出は AtCoder Problems から取ります.ユーザー名は `tools/abc_config.json` の `user` です
+- AtCoder Problems は改名前の提出を古い名前のまま持っているので,改名前の名前を `old_users` に書いて合算します
+- 得点は「コンテスト時間中に AC した問題の配点の合計」です.AtCoder Problems に提出が無いコンテストは「?」になります
+- 問題の色は 緑: コンテスト中にAC,青: コンテスト後にAC,黄: 提出したがACなし(記録ページの色と同じ).記録したコンテストは記録の正誤(`set` で直した値)を使います
+- タグは各問題の公式解説の本文をキーワードで判定して自動で付けます(`tools/atcoder_table.py` の `TAG_RULES`).一度付けたタグは `atcoder/tags-auto.json` に残るので,新しい問題の解説だけ取りに行きます.全部付け直すときは `--retag`,解説を取りに行かないときは `--no-tags`
 - 自動タグが合わないときは `atcoder/tags.json` に `{"abc487_d": ["ソート", "構築"]}` のように書くと,その問題のタグを置き換えます
-- 各問題の自作解説 `atcoder/<コンテスト>/<問題>/index.html` は,無ければ雛形が作られます.書いたら先頭の `<!-- 未記入: ... -->` の行を消すと,成績表で「✎」付きになります
+- 問題名のリンク先は,記録したコンテストなら記録ページ(`abc/abc487/#D`),それ以外は自作解説の雛形 `atcoder/<コンテスト>/<問題>/` です.雛形に書いたら先頭の `<!-- 未記入: ... -->` の行を消すと,成績表で「✎」付きになります(雛形のままのページは更新のたびにテンプレートから作り直されます)
 
 ## ページの書式
 
@@ -124,8 +128,8 @@ python tools/abc_tool.py fetch 487 --user あなたのAtCoderID   # 2回目か�
 
 1. 正誤・時間は [AtCoder Problems](https://kenkoooo.com/atcoder/) の API,順位・レートは AtCoder の成績表から取得し,`assets/abc-data.js` に記録します.
 2. `abc/abc487/index.html` ができます.未記入の欄は黄色の「未記入」の枠で表示されるので,書き直したコードや解説で置き換えます.
-3. 書き終えたら `python tools/abc_tool.py set 487 --writeup done`(成績表の問題名に ✎ が付く).
-4. `py atcoder/update.py` で成績表も更新する.
+3. 最後に成績表 `atcoder/data.js` も更新します(`--no-table` で省略).
+4. 書き終えたら `python tools/abc_tool.py set 487 --writeup done`(成績表の問題名に ✎ が付く).
 
 - **コンテスト終了前は実行できません**(生成 AI ルール対策).
 - コンテスト直後は AtCoder Problems への反映が数分〜数十分遅れることがあります.順位・レートはレート更新後にもう一度 `fetch` すると入ります.再取得してもページに書いた本文は消えません(`<!-- abc:submission:X -->` の中の提出コードだけ更新).

@@ -10,10 +10,11 @@
   python tools/abc_tool.py difficulty            記録済みの全コンテストの難易度を更新する
   python tools/abc_tool.py prepare 488           解答用フォルダ ABC488/A.py〜G.py をテンプレートから作る
 
+fetch の最後に成績表(tools/atcoder_table.py → atcoder/data.js)も更新する.
+
 詳しくは README.md の「AtCoder ABC の記録」を参照.
 """
 import argparse
-import gzip
 import html
 import json
 import re
@@ -22,19 +23,16 @@ import sys
 import time
 import urllib.error
 import urllib.parse
-import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from atcoder_common import (JST, ROOT, STATUSES, ToolError, fetch_difficulties, fetch_editorials,
+                            fetch_history, fetch_submissions, get, load_config, save_config, summarize)
+
 DATA_JS = ROOT / "assets" / "abc-data.js"
-CONFIG = ROOT / "tools" / "abc_config.json"
 LOCAL_CONFIG = ROOT / "tools" / "abc_local.json"  # この PC だけの設定(git に入れない).code_root など
 CACHE = ROOT / "tools" / ".cache"
-JST = timezone(timedelta(hours=9))
-UA = "algo-notes-abc-tool/1.0"
 EXPLAIN_UPTO = "E"  # この問題までの未正答問題には解説を書く
-STATUSES = ("ac", "upsolved", "wa", "none")
 
 DATA_HEADER = """\
 // AtCoder ABC の記録.tools/abc_tool.py が書き換える(手で直すときは JSON の書式を崩さないこと).
@@ -43,30 +41,11 @@ DATA_HEADER = """\
 """
 
 
-class ToolError(Exception):
-    pass
-
-
 # ---------------------------------------------------------------- HTTP
 
 _last_request = [0.0]
 
 
-def get(url):
-    """URL を取得して (本文, 最終URL) を返す.サーバーに優しく,1秒以上あけてアクセスする."""
-    wait = 1.0 - (time.time() - _last_request[0])
-    if wait > 0:
-        time.sleep(wait)
-    headers = {"User-Agent": UA, "Accept-Encoding": "gzip"}
-    req = urllib.request.Request(url, headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            body = r.read()
-            if r.headers.get("Content-Encoding") == "gzip":
-                body = gzip.decompress(body)
-            return body.decode("utf-8"), r.geturl()
-    finally:
-        _last_request[0] = time.time()
 
 
 # ---------------------------------------------------------------- 設定・データ
@@ -78,10 +57,6 @@ def contest_id(s):
     return f"abc{int(m.group(1)):03d}"
 
 
-def load_config():
-    if CONFIG.exists():
-        return json.loads(CONFIG.read_text(encoding="utf-8"))
-    return {}
 
 
 def load_local():
@@ -100,8 +75,6 @@ def contest_dir_name(cid):
     return "ABC" + cid[3:]
 
 
-def save_config(cfg):
-    CONFIG.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def load_data():
@@ -150,55 +123,12 @@ def fetch_tasks(cid):
     return [{"task": t, "index": html.unescape(i).strip(), "name": html.unescape(n).strip()} for t, i, n in rows]
 
 
-def fetch_editorials(cid):
-    """問題ごとの公式解説(ユーザ解説を除く)の ID を返す."""
-    try:
-        page, _ = get(f"https://atcoder.jp/contests/{cid}/editorial?lang=ja")
-    except urllib.error.HTTPError:
-        return {}
-    res = {}
-    for block in page.split("<h3>")[1:]:
-        m = re.search(r'href="/contests/%s/tasks/([^"]+)"' % re.escape(cid), block)
-        if m:
-            res[m.group(1)] = [int(x) for x in re.findall(
-                r'<a href="/contests/%s/editorial/(\d+)"[^>]*>解説</a>' % re.escape(cid), block)]
-    return res
 
 
-def fetch_submissions(user, from_second):
-    """AtCoder Problems の API から from_second 以降の提出を取得する."""
-    out, seen = [], set()
-    for _ in range(20):
-        q = urllib.parse.urlencode({"user": user, "from_second": from_second})
-        body, _ = get(f"https://kenkoooo.com/atcoder/atcoder-api/v3/user/submissions?{q}")
-        batch = json.loads(body)
-        for s in batch:
-            if s["id"] not in seen:
-                seen.add(s["id"])
-                out.append(s)
-        if len(batch) < 500:
-            break
-        from_second = max(s["epoch_second"] for s in batch) + 1
-    return out
 
 
-def clip_difficulty(d):
-    """AtCoder Problems と同じ補正(400 未満は 0 に近づくように潰す)."""
-    if d is None:
-        return None
-    import math
-    return round(d if d >= 400 else 400 / math.exp(1.0 - d / 400))
 
 
-def fetch_difficulties():
-    """AtCoder Problems の推定難易度 {task: (difficulty, 試験的か)}.コンテスト直後はまだ無いことがある."""
-    try:
-        body, _ = get("https://kenkoooo.com/atcoder/resources/problem-models.json")
-    except urllib.error.URLError:
-        print("  ! 難易度を取得できませんでした")
-        return {}
-    return {k: (clip_difficulty(v.get("difficulty")), bool(v.get("is_experimental")))
-            for k, v in json.loads(body).items()}
 
 
 def apply_difficulty(p, diffs):
@@ -209,10 +139,10 @@ def apply_difficulty(p, diffs):
 
 def fetch_result(user, cid):
     try:
-        body, _ = get(f"https://atcoder.jp/users/{urllib.parse.quote(user)}/history/json")
+        history = fetch_history(user)
     except urllib.error.HTTPError:
         return None
-    for h in json.loads(body):
+    for h in history:
         if h["ContestScreenName"].split(".")[0] == cid:
             return {
                 "rated": h["IsRated"], "place": h["Place"], "performance": h["Performance"],
@@ -282,32 +212,6 @@ def prepare_dir(cid, letters="ABCDEFG"):
 
 # ---------------------------------------------------------------- 正誤の判定
 
-def summarize(subs, task, start, end):
-    mine = sorted((s for s in subs if s["problem_id"] == task), key=lambda s: s["id"])
-    during = [s for s in mine if start <= s["epoch_second"] < end]
-    after_ac = [s for s in mine if s["epoch_second"] >= end and s["result"] == "AC"]
-    acs = [s for s in during if s["result"] == "AC"]
-    p = {"status": "none", "verdict": None, "time": None, "penalty": 0, "point": 0,
-         "submission": None, "language": None, "upsolve_submission": None}
-    if acs:
-        first = acs[0]
-        final = acs[-1]  # AC したコードのうち最後のもの
-        p.update(status="ac", verdict="AC", time=first["epoch_second"] - start,
-                 penalty=sum(1 for s in during if s["id"] < first["id"] and s["result"] not in ("AC", "CE")),
-                 point=int(first["point"]))
-    elif during:
-        final = during[-1]
-        p.update(status="upsolved" if after_ac else "wa", verdict=final["result"],
-                 penalty=sum(1 for s in during if s["result"] != "CE"))
-    else:
-        final = None
-        if after_ac:
-            p["status"] = "upsolved"
-    if final:
-        p.update(submission=final["id"], language=final["language"], length=final.get("length"))
-    if p["status"] == "upsolved" and after_ac:
-        p["upsolve_submission"] = after_ac[0]["id"]
-    return p
 
 
 def needs_explanation(p):
@@ -572,6 +476,15 @@ def cmd_fetch(args):
         print()
         prepare_dir(f"abc{entry['number'] + 1:03d}")
 
+    # 成績表(atcoder/)も最新にする
+    if not args.no_table:
+        print("\n成績表 atcoder/data.js を更新中...")
+        import atcoder_table
+        try:
+            atcoder_table.update()
+        except urllib.error.URLError as e:
+            print(f"  ! 成績表を更新できませんでした({e}).あとで python tools/atcoder_table.py を実行してください.")
+
 
 def cmd_prepare(args):
     cid = contest_id(args.contest)
@@ -702,6 +615,7 @@ def main():
     f.add_argument("--code-dir", help="提出コードを読むフォルダ(A.py, a.py, a/main.py などを探す)")
     f.add_argument("--new-page", action="store_true", help="ページを作り直す(古いページは .bak に退避)")
     f.add_argument("--keep-status", action="store_true", help="正誤は記録済みのものを使う(set で直した値を残す)")
+    f.add_argument("--no-table", action="store_true", help="成績表 atcoder/data.js を更新しない")
 
     sub.add_parser("difficulty", help="記録済みの全コンテストの難易度を AtCoder Problems から更新する")
 

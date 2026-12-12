@@ -1,3 +1,6 @@
 {
-  "user": "salt_lettuce"
+  "user": "salt_lettuce",
+  "old_users": [
+    "umashio_lettuce"
+  ]
 }

@@ -252,9 +252,9 @@
     document.body.appendChild(el("script", { src: ROOT + "assets/diagram.js" }));
   }
 
-  // ---- ABC の記録 ----
-  if (document.querySelector("[data-abc-table], [data-abc-summary], [data-abc-problem]")) {
-    document.body.appendChild(el("script", { src: ROOT + "assets/abc.js" }));
+  // ---- AtCoder の成績表・記録(assets/atcoder.js の冒頭を参照) ----
+  if (document.querySelector("[data-atcoder-table], [data-problem-info], [data-abc-summary], [data-abc-problem]")) {
+    document.body.appendChild(el("script", { src: ROOT + "assets/atcoder.js" }));
   }
 
   // ---- 数式 ----
