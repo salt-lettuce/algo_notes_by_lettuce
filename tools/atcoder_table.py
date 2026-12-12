@@ -27,8 +27,9 @@ import sys
 import urllib.error
 from datetime import datetime
 
-from atcoder_common import (JST, KENKOOO, ROOT, all_users, config_user, fetch_difficulties, fetch_editorials,
-                            fetch_history, fetch_submissions, get, get_json, summarize)
+from atcoder_common import (JST, KENKOOO, ROOT, all_users, apply_standings, config_user, fetch_difficulties,
+                            fetch_editorials, fetch_history, fetch_submissions, get, get_json, load_standings,
+                            standings_difficulties, standings_row, summarize)
 
 OUT = ROOT / "atcoder"
 RECORDS = ROOT / "abc"  # tools/abc_tool.py で記録したコンテストのページ
@@ -234,23 +235,39 @@ def update(tags=True, retag=False):
         start = int(datetime.fromisoformat(h["StartTime"]).timestamp())
         end = int(datetime.fromisoformat(h["EndTime"]).timestamp())
         cps = sorted(by_contest.get(cid, []), key=lambda c: (len(c["problem_index"]), c["problem_index"]))
+        # 解答用フォルダに順位表を保存してあれば,AtCoder Problems に反映される前でも
+        # 問題の一覧・難易度・自分のコンテスト中の結果が分かる
+        st = load_standings(cid)
+        my_row, cdiffs, names, points = None, diffs, {}, {}
+        if st:
+            my_row = standings_row(st, users)
+            cdiffs = {**diffs, **standings_difficulties(st)}
+            for t in st["TaskInfo"]:
+                names[t["TaskScreenName"]] = t["TaskName"]
+                points[t["TaskScreenName"]] = max(
+                    (r["TaskResults"].get(t["TaskScreenName"], {}).get("Score", 0) for r in st["StandingsData"]),
+                    default=0) // 100 or None
+            if not cps:
+                cps = [{"problem_id": t["TaskScreenName"], "problem_index": t["Assignment"]} for t in st["TaskInfo"]]
         if tags:
             tag_contest(cid, [cp["problem_id"] for cp in cps], auto)
             save_json(auto_path, auto)
         # AtCoder Problems は提出を取りこぼすことがある.Rated なのにコンテスト中の提出が
         # 1件も無ければ取りこぼしとみなし,得点と正誤を不明にする
-        known = not h["IsRated"] or any(
+        known = not h["IsRated"] or my_row is not None or any(
             s["contest_id"] == cid and start <= s["epoch_second"] < end for s in subs)
         rows, score = [], 0
         for cp in cps:
             task, info = cp["problem_id"], problems.get(cp["problem_id"], {})
             res = summarize(subs, task, start, end)
-            diff, exp = diffs.get(task, (None, False))
+            if my_row is not None:
+                apply_standings(res, my_row.get(task))
+            diff, exp = cdiffs.get(task, (None, False))
             if res["status"] == "ac":
                 score += res["point"]
             rows.append({
-                "id": task, "index": cp["problem_index"], "name": info.get("name", task),
-                "point": info.get("point"), "diff": diff, "exp": exp,
+                "id": task, "index": cp["problem_index"], "name": info.get("name") or names.get(task, task),
+                "point": info.get("point") or points.get(task), "diff": diff, "exp": exp,
                 "status": res["status"] if known or res["status"] != "none" else "unknown",
                 "tags": manual.get(task, auto.get(task, {}).get("tags", [])),
                 "written": stub_path(cid, cp["problem_index"]).exists()

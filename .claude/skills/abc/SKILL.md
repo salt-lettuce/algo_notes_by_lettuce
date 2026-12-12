@@ -20,6 +20,7 @@ python tools/abc_tool.py fetch 487
 ```
 
 - ユーザー名は `tools/abc_config.json` に保存済み.無ければユーザーに AtCoder の ID を聞いて `--user ID` を付ける.
+- 解答用フォルダ(`tools/abc_local.json` の code_root.この PC では `G:/マイドライブ/02AtCoder/00_ABC_Contest`)の `ABC487/standings.json`(または `487.json`)に順位表があれば,難易度と自分のコンテスト中の正誤はそこから入る(出力に「順位表から…読みます」と出る).無ければ,ユーザーに「AtCoder にログインしたブラウザで `https://atcoder.jp/contests/abc487/standings/json` を開いて `ABC487/standings.json` に保存すると,難易度がすぐ入る」と一度だけ伝える(必須ではない.Claude が順位表を取りに行かない).
 - fetch の最後に成績表 `atcoder/data.js` も更新される(新しい問題の公式解説を読んでタグを付けるので1〜2分かかる).失敗したと出たら,あとで `python tools/atcoder_table.py` を実行する.
 - 出力に各問題の正誤・時間・難易度・コードの取得元と「← 解説を書く」の印が出る.難易度が `-` の問題は,後日 `python tools/abc_tool.py difficulty` で埋まる.
 - 提出が 0 件なら AtCoder Problems への反映待ちの可能性がある.数分おいて再実行するようユーザーに伝える.

@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / "tools" / "abc_config.json"  # {"user": 今の名前, "old_users": [改名前の名前, ...]}
+LOCAL_CONFIG = ROOT / "tools" / "abc_local.json"  # この PC だけの設定(git に入れない).{"code_root": 解答用フォルダ}
 JST = timezone(timedelta(hours=9))
 UA = "algo-notes-abc-tool/1.0"
 KENKOOO = "https://kenkoooo.com/atcoder/"
@@ -76,6 +77,22 @@ def all_users():
     """今の名前と改名前の名前.AtCoder Problems は改名前の提出を古い名前のまま持っている."""
     cfg = load_config()
     return [config_user()] + list(cfg.get("old_users", []))
+
+
+def load_local():
+    if LOCAL_CONFIG.exists():
+        return json.loads(LOCAL_CONFIG.read_text(encoding="utf-8"))
+    return {}
+
+
+def code_root():
+    """解答用フォルダの親(例: G:/マイドライブ/02AtCoder/00_ABC_Contest).未設定なら None."""
+    r = load_local().get("code_root")
+    return Path(r).expanduser() if r else None
+
+
+def contest_dir_name(cid):
+    return "ABC" + cid[3:]
 
 
 # ---------------------------------------------------------------- 取得
@@ -162,3 +179,99 @@ def summarize(subs, task, start, end):
     if p["status"] == "upsolved" and after_ac:
         p["upsolve_submission"] = after_ac[0]["id"]
     return p
+
+
+# ---------------------------------------------------------------- 順位表(手で保存したもの)
+#
+# AtCoder の順位表 contests/<cid>/standings/json はログインしないと読めないので,
+# ブラウザで保存したファイルを解答用フォルダ ABC487/ に置いてもらう(ファイル名は standings.json か 487.json).
+# あると,コンテスト直後でも難易度と自分のコンテスト中の結果が分かる.
+
+_standings_cache = {}
+
+
+def load_standings(cid):
+    """解答用フォルダにある順位表 JSON を読む.無ければ None."""
+    if cid in _standings_cache:
+        return _standings_cache[cid]
+    st, root = None, code_root()
+    if root:
+        d = root / contest_dir_name(cid)
+        for name in ("standings.json", f"{cid[3:]}.json", f"{cid}.json"):
+            f = d / name
+            if f.is_file():
+                try:
+                    data = json.loads(f.read_text(encoding="utf-8-sig"))
+                except ValueError:
+                    print(f"  ! {f} が JSON として読めません")
+                    continue
+                if isinstance(data, dict) and "StandingsData" in data:
+                    st = data
+                    break
+    _standings_cache[cid] = st
+    return st
+
+
+def _raw_rating(rating, competitions):
+    """表示レートから内部レートに戻す(参加回数が少ない人の補正と,400 未満の圧縮を外す)."""
+    if rating <= 400:
+        rating = 400 * (1 - math.log(400 / rating))
+    return rating + (math.sqrt(1 - 0.81 ** competitions) / (1 - 0.9 ** competitions) - 1) / (math.sqrt(19) - 1) * 1200
+
+
+def standings_difficulties(st):
+    """順位表から難易度を推定する {task: (difficulty, 試験的か)}.AtCoder Problems と同じ方法.
+
+    内部レート r の人が解く確率を 1 / (1 + 6^((d - r) / 400)) とし,
+    全員の確率の和が実際の AC 人数に一致する d を二分探索で求める.
+    """
+    rows = [r for r in st["StandingsData"] if r["Competitions"] > 0 and r["OldRating"] > 0]
+    res = {}
+    for t in st["TaskInfo"]:
+        task = t["TaskScreenName"]
+        max_score = max((r["TaskResults"].get(task, {}).get("Score", 0) for r in st["StandingsData"]), default=0)
+        if max_score == 0:
+            continue
+        # ABC の A, B は上位の人が飛ばすことがあるので Rated の人だけで見る
+        easy = task.startswith("abc") and task[-1] in "ab" and int(task[3:6]) >= 42
+        users = [r for r in rows if r["TotalResult"]["Count"] > 0 and (r["IsRated"] or not easy)]
+        if len(users) < 40:
+            continue
+        xs = [_raw_rating(r["OldRating"], r["Competitions"]) for r in users]
+        accepts = sum(1 for r in users if (x := r["TaskResults"].get(task))
+                      and x["Status"] == 1 and x["Score"] == max_score)
+        if accepts in (0, len(users)):
+            continue
+        lb, ub = -10000, 10000
+        while ub - lb > 1:
+            m = (lb + ub) // 2
+            if sum(1 / (1 + 6 ** ((m - x) / 400)) for x in xs) < accepts:
+                ub = m
+            else:
+                lb = m
+        if lb <= 6000:
+            res[task] = (clip_difficulty(lb), False)
+    return res
+
+
+def standings_row(st, users):
+    """順位表の自分の行の問題ごとの結果 {task: TaskResult}.参加していなければ None."""
+    for r in st["StandingsData"]:
+        if r["UserScreenName"] in users:
+            return r["TaskResults"]
+    return None
+
+
+def apply_standings(p, tr):
+    """summarize() の結果を,順位表の自分の結果(1問分)でコンテスト中の分だけ上書きする."""
+    if not tr or not tr.get("Count"):
+        return
+    if tr["Status"] == 1 and tr["Score"] > 0:
+        p.update(status="ac", verdict="AC", time=tr["Elapsed"] // 10 ** 9,
+                 penalty=tr["Penalty"], point=tr["Score"] // 100)
+        if p.get("submission") is None and tr.get("SubmissionID"):
+            p["submission"] = tr["SubmissionID"]
+    else:
+        if p["status"] not in ("upsolved", "wa"):
+            p["status"] = "wa"
+        p["penalty"] = tr.get("Failure", p["penalty"])

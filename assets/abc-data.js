@@ -13,9 +13,9 @@ window.ABC_DATA = [
   "result": {
    "rated": true,
    "place": 2608,
-   "performance": 1156,
+   "performance": 1157,
    "old_rating": 745,
-   "new_rating": 793
+   "new_rating": 794
   },
   "writeup": "done",
   "problems": [

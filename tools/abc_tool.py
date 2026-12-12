@@ -26,11 +26,12 @@ import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
-from atcoder_common import (JST, ROOT, STATUSES, ToolError, fetch_difficulties, fetch_editorials,
-                            fetch_history, fetch_submissions, get, load_config, save_config, summarize)
+from atcoder_common import (JST, ROOT, STATUSES, ToolError, apply_standings, code_root,
+                            contest_dir_name, fetch_difficulties, fetch_editorials, fetch_history,
+                            fetch_submissions, get, load_config, load_standings, save_config,
+                            standings_difficulties, standings_row, summarize)
 
 DATA_JS = ROOT / "assets" / "abc-data.js"
-LOCAL_CONFIG = ROOT / "tools" / "abc_local.json"  # この PC だけの設定(git に入れない).code_root など
 CACHE = ROOT / "tools" / ".cache"
 EXPLAIN_UPTO = "E"  # この問題までの未正答問題には解説を書く
 
@@ -59,20 +60,10 @@ def contest_id(s):
 
 
 
-def load_local():
-    if LOCAL_CONFIG.exists():
-        return json.loads(LOCAL_CONFIG.read_text(encoding="utf-8"))
-    return {}
-
-
-def code_root():
-    """解答用フォルダの親(例: D:/AtCoder/ABC).未設定なら None."""
-    r = load_local().get("code_root")
-    return Path(r).expanduser() if r else None
-
-
-def contest_dir_name(cid):
-    return "ABC" + cid[3:]
+def contest_difficulties(cid, diffs):
+    """AtCoder Problems の難易度に,手で保存した順位表があればそこから求めた値を重ねる."""
+    st = load_standings(cid)
+    return {**diffs, **standings_difficulties(st)} if st else diffs
 
 
 
@@ -374,11 +365,18 @@ def cmd_fetch(args):
     tasks = fetch_tasks(cid)
     editorials = fetch_editorials(cid)
     diffs = fetch_difficulties()
+    standings = load_standings(cid)
+    my_row = None
+    if standings:
+        print(f"[{cid}] 解答用フォルダの順位表から難易度と自分の結果を読みます")
+        diffs = contest_difficulties(cid, diffs)
+        my_row = standings_row(standings, [user] + list(cfg.get("old_users", [])))
 
     print(f"[{cid}] {user} の提出を取得中(AtCoder Problems)...")
     subs = [s for s in fetch_submissions(user, start) if s["contest_id"] == cid]
     if not subs:
-        print("  ! 提出が見つかりません.コンテスト直後は AtCoder Problems への反映が遅れることがあります(数分〜数十分).")
+        print("  ! 提出が見つかりません.コンテスト直後は AtCoder Problems への反映が遅れることがあります(数分〜数十分)."
+              + ("\n    コンテスト中の正誤は順位表から入れます(提出コードは反映後にもう一度 fetch すると入ります)." if my_row else ""))
     result = fetch_result(user, cid)
 
     data = load_data()
@@ -388,6 +386,8 @@ def cmd_fetch(args):
     for t in tasks:
         p = {"index": t["index"], "task": t["task"], "name": t["name"]}
         p.update(summarize(subs, t["task"], start, end))
+        if my_row is not None:
+            apply_standings(p, my_row.get(t["task"]))
         p["editorials"] = editorials.get(t["task"], [])
         apply_difficulty(p, diffs)
         if args.keep_status and t["index"] in old_problems:
@@ -498,9 +498,10 @@ def cmd_difficulty(args):
     if not data:
         print("記録がありません")
         return
-    diffs = fetch_difficulties()
+    base = fetch_difficulties()
     missing = []
     for c in data:
+        diffs = contest_difficulties(c["id"], base)
         for p in c["problems"]:
             apply_difficulty(p, diffs)
             if p["difficulty"] is None:
