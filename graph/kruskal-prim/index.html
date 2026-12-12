@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kruskal / Prim | Algorithm Notes</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-root="../../" data-path="graph/kruskal-prim/">
+
+<h1>Kruskal's / Prim's Algorithm（クラスカル法・プリム法）</h1>
+<p class="lead">最小全域木を求めるクラスカル法とプリム法について解説します.</p>
+
+<h2>クラスカル法・プリム法について</h2>
+<p>クラスカル法とプリム法は,重み付き無向グラフの<strong>最小全域木</strong>を求めるアルゴリズムです.<br>
+どちらも「軽い辺から貪欲に選ぶ」という考え方で,クラスカル法は辺を重み順に見ていき,プリム法は1つの頂点から木を広げていきます.<br>
+以下,頂点数を $N$,辺数を $M$ とします.</p>
+
+<p>代表的な使い道は次のとおりです.</p>
+<ul>
+<li>すべての頂点を最小のコストでつなぐ(道路や通信網を作る問題など)</li>
+<li>2頂点を結ぶ経路のうち,「経路上の最大の辺」が最小になるものを求める(最小全域木の上の経路が答えになる)</li>
+<li>最大全域木を求める(重みの大きい順に見る,または重みの符号を反転する)</li>
+</ul>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>操作</th><th>計算量</th></tr></thead>
+<tbody>
+<tr><td>クラスカル法</td><td>$O(M \log M)$</td></tr>
+<tr><td>プリム法(優先度付きキュー)</td><td>$O(M \log N)$</td></tr>
+<tr><td>プリム法(隣接行列)</td><td>$O(N^2)$</td></tr>
+</tbody>
+</table>
+</div>
+<p>$M \le N^2$ のとき $\log M \le 2 \log N$ なので,$O(M \log M)$ と $O(M \log N)$ はオーダーとしては同じです.</p>
+
+<h2>最小全域木とは</h2>
+<p>連結なグラフから辺をいくつか選び,すべての頂点をつないだ木を<strong>全域木</strong>といいます.<br>
+木なので閉路はなく,選ぶ辺はちょうど $N-1$ 本です.<br>
+全域木のうち,選んだ辺の重みの和が最小のものが<strong>最小全域木</strong> (Minimum Spanning Tree, MST) です.<br>
+重みが同じ辺があると最小全域木は複数ありえますが,重みの和はどれも同じです.</p>
+
+<figure class="diagram" data-diagram>
+<script type="application/json">
+{
+ "type": "graph", "width": 480, "height": 260,
+ "vertices": [[40,130], [170,40], [170,220], [310,40], [310,220], [440,130]],
+ "edges": [[0,1,3], [0,2,5], [1,2,4], [1,3,6], [2,3,7], [2,4,2], [3,4,8], [3,5,1], [4,5,9]],
+ "steps": [{"ehl": {"use": ["0-1", "1-2", "1-3", "2-4", "3-5"]}}]
+}
+</script>
+<figcaption>このページで使うグラフ.太線が最小全域木で,重みの和は 3 + 4 + 6 + 2 + 1 = 16</figcaption>
+</figure>
+
+<h3>なぜ貪欲法でよいのか</h3>
+<p>どちらのアルゴリズムも,次の<strong>カット性質</strong>で正しさを説明できます.</p>
+<p>頂点を2つのグループに分けたとき,グループをまたぐ辺のうち最も軽いものは,ある最小全域木に含まれる.</p>
+<p>全域木は2つのグループをまたぐ辺を必ず持ちます.<br>
+もしその辺が最も軽い辺 $e$ でなければ,$e$ を加えてできる閉路の上にある別のまたぐ辺を取り除くことで,全域木のまま重みの和を増やさずに $e$ へ入れ替えられるからです.</p>
+<ul>
+<li><strong>クラスカル法</strong>:採用する辺は,それがつなぐ連結成分とそれ以外の頂点をまたぐ辺のうち最も軽い</li>
+<li><strong>プリム法</strong>:採用する辺は,今の木とそれ以外の頂点をまたぐ辺のうち最も軽い</li>
+</ul>
+
+<h2>クラスカル法</h2>
+<p>辺を重みの小さい順に見て,<strong>閉路ができないなら採用する</strong>アルゴリズムです.</p>
+<ul>
+<li>辺を重みの小さい順にソートする</li>
+<li>順に見て,両端がまだつながっていなければ採用する</li>
+<li>すでにつながっていれば,採用すると閉路になるので捨てる</li>
+</ul>
+<p>クリックで1段階ずつ確認できます.</p>
+
+<figure class="diagram" data-diagram>
+<script type="application/json">
+{
+ "type": "graph", "width": 480, "height": 260,
+ "vertices": [[40,130], [170,40], [170,220], [310,40], [310,220], [440,130]],
+ "edges": [[0,1,3], [0,2,5], [1,2,4], [1,3,6], [2,3,7], [2,4,2], [3,4,8], [3,5,1], [4,5,9]],
+ "legend": [["edge cur", "注目中"], ["edge use", "採用した辺"], ["edge rej", "捨てた辺"]],
+ "steps": [
+  {"text": "辺を重みの小さい順に見ていく.最初はどの頂点もつながっていない.<br>グループ: {0} {1} {2} {3} {4} {5}"},
+  {"text": "重み 1 の辺 3-5.3 と 5 は別のグループなので採用.<br>グループ: {0} {1} {2} {3, 5} {4}", "ehl": {"cur": ["3-5"]}},
+  {"text": "重み 2 の辺 2-4.2 と 4 は別のグループなので採用.<br>グループ: {0} {1} {2, 4} {3, 5}", "ehl": {"use": ["3-5"], "cur": ["2-4"]}},
+  {"text": "重み 3 の辺 0-1.0 と 1 は別のグループなので採用.<br>グループ: {0, 1} {2, 4} {3, 5}", "ehl": {"use": ["3-5", "2-4"], "cur": ["0-1"]}},
+  {"text": "重み 4 の辺 1-2.1 と 2 は別のグループなので採用.<br>グループ: {0, 1, 2, 4} {3, 5}", "ehl": {"use": ["3-5", "2-4", "0-1"], "cur": ["1-2"]}},
+  {"text": "重み 5 の辺 0-2.0 と 2 は<strong>同じグループ</strong>で,採用すると閉路 0-1-2 ができるので捨てる.<br>グループ: {0, 1, 2, 4} {3, 5}", "ehl": {"use": ["3-5", "2-4", "0-1", "1-2"], "cur": ["0-2"], "rej": ["0-2"]}},
+  {"text": "重み 6 の辺 1-3.1 と 3 は別のグループなので採用.<br>グループ: {0, 1, 2, 3, 4, 5}", "ehl": {"use": ["3-5", "2-4", "0-1", "1-2"], "rej": ["0-2"], "cur": ["1-3"]}},
+  {"text": "辺が N−1 = 5 本そろった.残りの辺はすべて同じグループの中なので採用されない.<br>重みの和は 1 + 2 + 3 + 4 + 6 = <strong>16</strong>", "ehl": {"use": ["3-5", "2-4", "0-1", "1-2", "1-3"], "rej": ["0-2", "2-3", "3-4", "4-5"]}}
+ ]
+}
+</script>
+</figure>
+
+<h3>Union-Find で閉路を判定する</h3>
+<p>「両端がすでにつながっているか」は,<strong>Union-Find</strong>(素集合データ構造, DSU)で判定します.<br>
+Union-Find は頂点をグループに分けて管理するデータ構造で,各グループを木で表し,その根をグループの代表とします.</p>
+<ul>
+<li><strong>判定</strong>:2頂点の根を調べ,同じならつながっている</li>
+<li><strong>併合</strong>:片方の根をもう片方の根の子にする</li>
+</ul>
+<p>根を調べるときに通った頂点を根の近くへつなぎ直す<strong>経路圧縮</strong>を行うと,木が低く保たれます.<br>
+小さいグループを大きいグループにつなぐ工夫も合わせると,1回の操作はならし $O(\alpha(N))$ になります.<br>
+$\alpha$ はアッカーマン関数の逆関数で,実用上は定数とみなせます.</p>
+
+<h3>なぜ $O(M \log M)$ なのか</h3>
+<ul>
+<li><strong>ソート</strong>:$O(M \log M)$</li>
+<li><strong>閉路の判定と併合</strong>:$M$ 本それぞれで Union-Find を使うので $O(M \, \alpha(N))$</li>
+</ul>
+<p>ソートの部分が支配的なので,全体で $O(M \log M)$ です.</p>
+
+<h2>プリム法</h2>
+<p>1つの頂点から始めて,<strong>今の木につながる辺のうち最も軽いものを選び,木を広げていく</strong>アルゴリズムです.</p>
+<ul>
+<li>始点を木に入れ,始点から出る辺を優先度付きキューに入れる</li>
+<li>キューから最も軽い辺を取り出す</li>
+<li>行き先がまだ木に入っていなければ,その辺を採用し,行き先から出る辺をキューに入れる</li>
+<li>行き先がすでに木に入っていれば,その辺は捨てる</li>
+</ul>
+<p>クリックで1段階ずつ確認できます.</p>
+
+<figure class="diagram" data-diagram>
+<script type="application/json">
+{
+ "type": "graph", "width": 480, "height": 260,
+ "vertices": [[40,130], [170,40], [170,220], [310,40], [310,220], [440,130]],
+ "edges": [[0,1,3], [0,2,5], [1,2,4], [1,3,6], [2,3,7], [2,4,2], [3,4,8], [3,5,1], [4,5,9]],
+ "legend": [["use", "木に入った頂点"], ["edge cur", "取り出した辺"], ["edge use", "採用した辺"], ["edge ref", "キューの中の辺"], ["edge rej", "捨てた辺"]],
+ "steps": [
+  {"text": "頂点 0 を始点にする.0 から出る辺をキューに入れる.<br>キューの中の重み: 3, 5", "hl": {"use": [0]}, "ehl": {"ref": ["0-1", "0-2"]}},
+  {"text": "最も軽い重み 3 の辺 0-1 を取り出す.1 は木に入っていないので採用.<br>1 から出る辺を入れる.キューの中の重み: 4, 5, 6", "hl": {"use": [0, 1]}, "ehl": {"cur": ["0-1"], "ref": ["0-2", "1-2", "1-3"]}},
+  {"text": "重み 4 の辺 1-2 を取り出す.2 は木に入っていないので採用.<br>2 から出る辺を入れる.キューの中の重み: 2, 5, 6, 7", "hl": {"use": [0, 1, 2]}, "ehl": {"use": ["0-1"], "cur": ["1-2"], "ref": ["0-2", "1-3", "2-3", "2-4"]}},
+  {"text": "重み 2 の辺 2-4 を取り出す.4 は木に入っていないので採用.<br>4 から出る辺を入れる.キューの中の重み: 5, 6, 7, 8, 9", "hl": {"use": [0, 1, 2, 4]}, "ehl": {"use": ["0-1", "1-2"], "cur": ["2-4"], "ref": ["0-2", "1-3", "2-3", "3-4", "4-5"]}},
+  {"text": "重み 5 の辺 0-2 を取り出す.2 は<strong>すでに木に入っている</strong>ので捨てる.<br>キューの中の重み: 6, 7, 8, 9", "hl": {"use": [0, 1, 2, 4]}, "ehl": {"use": ["0-1", "1-2", "2-4"], "cur": ["0-2"], "rej": ["0-2"], "ref": ["1-3", "2-3", "3-4", "4-5"]}},
+  {"text": "重み 6 の辺 1-3 を取り出す.3 は木に入っていないので採用.<br>3 から出る辺を入れる.キューの中の重み: 1, 7, 8, 9", "hl": {"use": [0, 1, 2, 3, 4]}, "ehl": {"use": ["0-1", "1-2", "2-4"], "rej": ["0-2"], "cur": ["1-3"], "ref": ["2-3", "3-4", "3-5", "4-5"]}},
+  {"text": "重み 1 の辺 3-5 を取り出す.5 は木に入っていないので採用.<br>これですべての頂点が木に入った.キューの中の重み: 7, 8, 9", "hl": {"use": [0, 1, 2, 3, 4, 5]}, "ehl": {"use": ["0-1", "1-2", "2-4", "1-3"], "rej": ["0-2"], "cur": ["3-5"], "ref": ["2-3", "3-4", "4-5"]}},
+  {"text": "残りの辺は行き先がすでに木に入っているので,取り出しても捨てられる.<br>重みの和は 3 + 4 + 2 + 6 + 1 = <strong>16</strong> で,クラスカル法と同じ", "hl": {"use": [0, 1, 2, 3, 4, 5]}, "ehl": {"use": ["0-1", "1-2", "2-4", "1-3", "3-5"], "rej": ["0-2", "2-3", "3-4", "4-5"]}}
+ ]
+}
+</script>
+</figure>
+
+<h3>なぜ $O(M \log N)$ なのか</h3>
+<p>無向グラフの辺は両方向から見るので,キューに入る回数は高々 $2M$ 回です.<br>
+キューの操作は1回 $O(\log M)$ なので,全体で $O(M \log M) = O(M \log N)$ です.</p>
+
+<h3>隣接行列を使う場合</h3>
+<p>キューを使わず,「木に入っていない頂点のうち,木との距離が最小のもの」を毎回 $O(N)$ かけて線形に探すこともできます.<br>
+これを $N$ 回くり返すので,全体で $O(N^2)$ です.<br>
+辺が $N^2$ 本近くある密なグラフでは,$O(N^2 \log N)$ かかるキューの実装より速くなります.</p>
+
+<h2>クラスでの実装</h2>
+<p>クラスを用いると以下のように実装することができます.<br>
+どちらも返り値は (重みの和, 採用した辺のリスト) で,頂点は <strong>0-indexed</strong> です.<br>
+<code>kruskal</code> の中の <code>find</code> は Union-Find の根を調べる関数で,経路圧縮だけを行っています.<br>
+小さいグループを大きいグループにつなぐ工夫は省いていますが,ソートの $O(M \log M)$ が支配的なので全体の計算量は変わりません.<br>
+コンテストで使うときは,参照URL付きの<a href="../../library/#mst">ライブラリ</a>からコピーしてください.</p>
+
+<pre><code class="language-python">from heapq import heapify, heappop, heappush
+
+class MST:
+    # 頂点数 N のグラフを作る
+    def __init__(self, N):
+        self.N = N
+        self.edges = []
+
+    # 頂点 u, v を結ぶ重み w の無向辺を追加する
+    def add_edge(self, u, v, w):
+        self.edges.append((w, u, v))
+
+    # クラスカル法.(重みの和, 採用した辺 (u, v, w) のリスト) を返す
+    def kruskal(self):
+        par = list(range(self.N))
+
+        def find(x): # x の根を返す
+            while par[x] != x:
+                par[x] = par[par[x]] # 経路圧縮
+                x = par[x]
+            return x
+
+        total, used = 0, []
+        for w, u, v in sorted(self.edges): # 重みの小さい順に見る
+            ru, rv = find(u), find(v)
+            if ru != rv: # 別のグループなら閉路ができないので採用
+                par[ru] = rv
+                total += w
+                used.append((u, v, w))
+        return total, used
+
+    # プリム法.(重みの和, 採用した辺 (u, v, w) のリスト) を返す
+    def prim(self, s=0):
+        G = [[] for _ in range(self.N)]
+        for w, u, v in self.edges:
+            G[u].append((w, v))
+            G[v].append((w, u))
+
+        visited = [False]*self.N
+        visited[s] = True
+        hq = [(w, s, v) for w, v in G[s]] # 始点から出る辺
+        heapify(hq)
+        total, used = 0, []
+        while hq:
+            w, u, v = heappop(hq) # 最も軽い辺を取り出す
+            if visited[v]: # すでに木に入っているなら捨てる
+                continue
+            visited[v] = True
+            total += w
+            used.append((u, v, w))
+            for nw, nv in G[v]:
+                if not visited[nv]:
+                    heappush(hq, (nw, v, nv))
+        return total, used
+
+edges = [(0, 1, 3), (0, 2, 5), (1, 2, 4), (1, 3, 6), (2, 3, 7), (2, 4, 2), (3, 4, 8), (3, 5, 1), (4, 5, 9)]
+mst = MST(6)
+for u, v, w in edges:
+    mst.add_edge(u, v, w)
+
+print(mst.kruskal())
+print(mst.prim())
+
+# グラフが連結かどうかは,採用した辺の本数で判定できる
+total, used = mst.kruskal()
+print(len(used) == mst.N - 1)</code></pre>
+<pre class="output"><code class="nohighlight">(16, [(3, 5, 1), (2, 4, 2), (0, 1, 3), (1, 2, 4), (1, 3, 6)])
+(16, [(0, 1, 3), (1, 2, 4), (2, 4, 2), (1, 3, 6), (3, 5, 1)])
+True</code></pre>
+
+<h2>ライブラリでの実装</h2>
+<p>AtCoder Library (ACL) には最小全域木そのもののライブラリはありませんが,Union-Find のライブラリ <code>DSU</code> が存在します.<br>
+これを使うと,クラスカル法は次のように短く書けます.<br>
+プリム法で使う優先度付きキューは,Python の標準ライブラリの <code>heapq</code> で書けます.</p>
+
+<pre><code class="language-python">from atcoder.dsu import DSU
+
+edges = [(0, 1, 3), (0, 2, 5), (1, 2, 4), (1, 3, 6), (2, 3, 7), (2, 4, 2), (3, 4, 8), (3, 5, 1), (4, 5, 9)]
+dsu = DSU(6)
+total = 0
+for u, v, w in sorted(edges, key=lambda e: e[2]): # 重みの小さい順に見る
+    if not dsu.same(u, v):
+        dsu.merge(u, v)
+        total += w
+print(total)</code></pre>
+<pre class="output"><code class="nohighlight">16</code></pre>
+
+<h3>操作一覧</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>操作</th><th>操作内容</th><th>計算量</th></tr></thead>
+<tbody>
+<tr><td><code>DSU(n)</code></td><td>頂点数 n で,どの頂点もつながっていない状態を作る</td><td>$O(n)$</td></tr>
+<tr><td><code>DSU.merge(a, b)</code></td><td>a と b のグループを併合し,新しい根を返す</td><td>ならし $O(\alpha(n))$</td></tr>
+<tr><td><code>DSU.same(a, b)</code></td><td>a と b が同じグループなら <code>True</code> を返す</td><td>ならし $O(\alpha(n))$</td></tr>
+<tr><td><code>DSU.leader(a)</code></td><td>a のグループの根を返す</td><td>ならし $O(\alpha(n))$</td></tr>
+<tr><td><code>DSU.size(a)</code></td><td>a のグループの頂点数を返す</td><td>ならし $O(\alpha(n))$</td></tr>
+<tr><td><code>DSU.groups()</code></td><td>グループごとの頂点のリストを返す</td><td>$O(n)$</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>クラスカル法とプリム法の比較</h2>
+<p>求まる重みの和はどちらも同じで,違いは入力の持ち方と得意なグラフです.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>項目</th><th>クラスカル法</th><th>プリム法</th></tr></thead>
+<tbody>
+<tr><td>考え方</td><td>辺を重み順に見る</td><td>木を1頂点ずつ広げる</td></tr>
+<tr><td>使うもの</td><td>ソート,Union-Find</td><td>優先度付きキュー,隣接リスト</td></tr>
+<tr><td>計算量</td><td>$O(M \log M)$</td><td>$O(M \log N)$ / $O(N^2)$</td></tr>
+<tr><td>連結でないとき</td><td>連結成分ごとの最小全域木(最小全域森)が求まる</td><td>始点を含む連結成分だけが求まる</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>クラスカル法が向いている場合</h3>
+<ul>
+<li><strong>辺のリストで入力される</strong>:隣接リストを作らずにそのまま書ける.</li>
+<li><strong>実装が短い</strong>:ACLの <code>DSU</code> を使えば,上のように数行で書ける.</li>
+<li><strong>重み順の途中経過を使いたい</strong>:「重み x 以下の辺だけでの連結成分」を順に調べられる.</li>
+</ul>
+
+<h3>プリム法が向いている場合</h3>
+<ul>
+<li><strong>辺が非常に多い密なグラフ</strong>:$O(N^2)$ の実装なら,すべての辺をソートせずに済む.</li>
+<li><strong>すべての辺をあらかじめ持てない</strong>:「頂点 v から出る辺」をその場で列挙できれば,全部の辺を配列に持たなくてよい.</li>
+<li><strong>ダイクストラ法に近い形で書きたい</strong>:キューの使い方がほぼ同じで,キューに入れる値が始点からの距離ではなく辺の重みになる.</li>
+</ul>
+
+<h3>注意点</h3>
+<ul>
+<li>どちらも<strong>無向グラフ</strong>のアルゴリズムです.有向グラフの最小全域有向木には使えません.</li>
+<li>重みが負の辺があっても,そのまま正しく動きます.</li>
+<li>グラフが連結でないと全域木は存在しないので,採用した辺が $N-1$ 本あるかを確認します.</li>
+</ul>
+
+<script src="../../assets/nav-data.js"></script>
+<script src="../../assets/site.js"></script>
+</body>
+</html>

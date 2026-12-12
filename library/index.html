@@ -30,6 +30,7 @@ AtCoder生成AI対策ルール(20261014版)では,コンテスト開始前に生
 <tbody>
 <tr><td><a href="#bit"><code>BIT</code></a></td><td>一点加算・区間和を $O(\log N)$ (1-indexed)</td><td><a href="../data-structure/fenwick-tree/">Fenwick Tree (BIT)</a></td></tr>
 <tr><td><a href="#binary-search"><code>BinarySearch</code></a></td><td>単調増加な関数 $f(x)$ の値で二分探索</td><td><a href="../search/binary-search/">Binary Search</a></td></tr>
+<tr><td><a href="#mst"><code>MST</code></a></td><td>最小全域木をクラスカル法・プリム法で求める (0-indexed)</td><td><a href="../graph/kruskal-prim/">Kruskal / Prim</a></td></tr>
 </tbody>
 </table>
 </div>
@@ -123,6 +124,80 @@ class BinarySearch:
 <tr><td><code>min_x(target, lo, hi)</code></td><td>$f(x) \ge$ target となる最小の整数 x (なければ hi + 1)</td><td>$O(\log W)$</td></tr>
 <tr><td><code>max_x(target, lo, hi)</code></td><td>$f(x) \le$ target となる最大の整数 x (なければ lo − 1)</td><td>$O(\log W)$</td></tr>
 <tr><td><code>min_x_real(target, lo, hi, n_iter)</code></td><td>$f(x) \ge$ target となる最小の実数 x</td><td>$O(n\_iter)$</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="mst">MST</h2>
+<p>重み付き無向グラフの最小全域木を,クラスカル法またはプリム法で求めます.頂点は <strong>0-indexed</strong> です.<br>
+参照URL：<code>https://salt-lettuce.github.io/algo_notes_by_lettuce/library/#mst</code></p>
+
+<pre><code class="language-python"># https://salt-lettuce.github.io/algo_notes_by_lettuce/library/#mst
+from heapq import heapify, heappop, heappush
+
+class MST:
+    # 頂点数 N のグラフを作る
+    def __init__(self, N):
+        self.N = N
+        self.edges = []
+
+    # 頂点 u, v を結ぶ重み w の無向辺を追加する
+    def add_edge(self, u, v, w):
+        self.edges.append((w, u, v))
+
+    # クラスカル法.(重みの和, 採用した辺 (u, v, w) のリスト) を返す
+    def kruskal(self):
+        par = list(range(self.N))
+
+        def find(x): # x の根を返す
+            while par[x] != x:
+                par[x] = par[par[x]] # 経路圧縮
+                x = par[x]
+            return x
+
+        total, used = 0, []
+        for w, u, v in sorted(self.edges): # 重みの小さい順に見る
+            ru, rv = find(u), find(v)
+            if ru != rv: # 別のグループなら閉路ができないので採用
+                par[ru] = rv
+                total += w
+                used.append((u, v, w))
+        return total, used
+
+    # プリム法.(重みの和, 採用した辺 (u, v, w) のリスト) を返す
+    def prim(self, s=0):
+        G = [[] for _ in range(self.N)]
+        for w, u, v in self.edges:
+            G[u].append((w, v))
+            G[v].append((w, u))
+
+        visited = [False]*self.N
+        visited[s] = True
+        hq = [(w, s, v) for w, v in G[s]] # 始点から出る辺
+        heapify(hq)
+        total, used = 0, []
+        while hq:
+            w, u, v = heappop(hq) # 最も軽い辺を取り出す
+            if visited[v]: # すでに木に入っているなら捨てる
+                continue
+            visited[v] = True
+            total += w
+            used.append((u, v, w))
+            for nw, nv in G[v]:
+                if not visited[nv]:
+                    heappush(hq, (nw, v, nv))
+        return total, used</code></pre>
+
+<h3>操作一覧</h3>
+<p>頂点数を $N$,辺数を $M$ とします.グラフが連結なら,採用した辺はちょうど $N-1$ 本です.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>操作</th><th>操作内容</th><th>計算量</th></tr></thead>
+<tbody>
+<tr><td><code>MST(N)</code></td><td>頂点数 N のグラフを作る(辺なし)</td><td>$O(1)$</td></tr>
+<tr><td><code>add_edge(u, v, w)</code></td><td>頂点 u, v を結ぶ重み w の無向辺を追加</td><td>$O(1)$</td></tr>
+<tr><td><code>kruskal()</code></td><td>クラスカル法.(重みの和, 採用した辺のリスト) を返す.連結でないときは最小全域森</td><td>$O(M \log M)$</td></tr>
+<tr><td><code>prim(s=0)</code></td><td>頂点 s からプリム法.(重みの和, 採用した辺のリスト) を返す.連結でないときは s を含む連結成分のみ</td><td>$O(M \log N)$</td></tr>
 </tbody>
 </table>
 </div>

@@ -1,11 +1,14 @@
-// 木構造(セグメント木・BIT)や配列の図を SVG で描画し,ステップごとに切り替える.
+// 木構造(セグメント木・BIT)や配列,グラフの図を SVG で描画し,ステップごとに切り替える.
 // 使い方:
 //   <figure class="diagram" data-diagram>
 //   <script type="application/json">{ "type": "segtree", "n": 8, "values": [...], "steps": [...] }</script>
 //   </figure>
-// type  : "segtree" / "bit" / "array"
+// type  : "segtree" / "bit" / "array" / "graph"
 //   array のときは headers(各セルの見出し.同じ見出しが続くとグループとして少し離す)と
 //   indexRow(true か "SA[{}]" のような書式.セルの上に添字を書く)が使える
+//   graph のときは n・values の代わりに width, height(図の大きさ), vertices(頂点の座標 [x, y] の配列),
+//   edges(辺 [u, v, 重み] の配列)を書く.steps の hl は頂点番号で指定し,辺の強調は ehl に "u-v" で書く
+//   (例: "ehl": { "use": ["0-1"], "ref": ["1-2"] }.use=採用, cur=注目中, ref=候補, rej=不採用)
 // rows  : セルの上(添字の下)に書く固定のラベルの行の配列.各行はセルごとの 文字列 か [文字列, クラス名]
 //         (例: [["$", "a$"], [["S型", "lms"], "L型"]])
 // values: ノード番号をインデックスにした値の配列(segtree・bit は0番目が未使用,array は0始まり)
@@ -24,6 +27,8 @@
   var HGAP = 4;   // 横の隙間
   var PAD = 4;
   var HL_KINDS = ["cur", "use", "upd", "ref", "rng"];
+  var EDGE_KINDS = ["use", "ref", "rej", "cur"];
+  var VR = 18;    // グラフの頂点の半径
 
   function svg(tag, attrs, parent) {
     var e = document.createElementNS(NS, tag);
@@ -59,9 +64,44 @@
     return nodes;
   }
 
+  // グラフを描き,ステップごとに頂点と辺を強調する関数を返す
+  function drawGraph(cfg, root) {
+    var edges = {}, verts = [];
+    cfg.edges.forEach(function (e) {
+      var a = cfg.vertices[e[0]], b = cfg.vertices[e[1]];
+      var g = svg("g", { class: "edge" }, root);
+      svg("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, g);
+      svg("text", { class: "wt", x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }, g).textContent = e[2];
+      edges[e[0] + "-" + e[1]] = g;
+    });
+    cfg.vertices.forEach(function (p, i) {
+      var g = svg("g", { class: "node" }, root);
+      svg("circle", { class: "bd", cx: p[0], cy: p[1], r: VR }, g);
+      svg("text", { class: "val", x: p[0], y: p[1] }, g).textContent = i;
+      verts.push(g);
+    });
+    return function (st) {
+      verts.forEach(function (g, i) {
+        var cls = ["node"];
+        HL_KINDS.forEach(function (kind) {
+          if (st.hl && st.hl[kind] && st.hl[kind].indexOf(i) !== -1) cls.push(kind);
+        });
+        g.setAttribute("class", cls.join(" "));
+      });
+      for (var key in edges) {
+        var cls = ["edge"];
+        EDGE_KINDS.forEach(function (kind) {
+          if (st.ehl && st.ehl[kind] && st.ehl[kind].indexOf(key) !== -1) cls.push(kind);
+        });
+        edges[key].setAttribute("class", cls.join(" "));
+      }
+    };
+  }
+
   function build(fig) {
     var cfg = JSON.parse(fig.querySelector("script[type='application/json']").textContent);
-    var nodes = layout(cfg);
+    var isGraph = cfg.type === "graph";
+    var nodes = isGraph ? [] : layout(cfg);
     var levels = 0;
     nodes.forEach(function (nd) { levels = Math.max(levels, nd.level + 1); });
     var groups = 0;
@@ -71,12 +111,13 @@
     var ROWH = 16;                     // ラベル1行の高さ
     var rows = cfg.rows || [];
     var TOP = IDXH + rows.length * ROWH;
-    var W = cfg.n * U + groups * GGAP + PAD * 2;
+    var W = isGraph ? cfg.width : cfg.n * U + groups * GGAP + PAD * 2;
     var bh = BH;
-    var H = TOP + levels * (HH + bh) + (levels - 1) * VGAP + PAD * 2;
+    var H = isGraph ? cfg.height : TOP + levels * (HH + bh) + (levels - 1) * VGAP + PAD * 2;
     var steps = cfg.steps && cfg.steps.length ? cfg.steps : [{}];
 
     var root = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img" });
+    var paintGraph = isGraph ? drawGraph(cfg, root) : null;
     var byId = {};
     nodes.forEach(function (nd) {
       var x = PAD + nd.l * U + (nd.group || 0) * GGAP + HGAP / 2;
@@ -148,6 +189,7 @@
         for (var k in set) values[k] = set[k];
       }
       var st = steps[i];
+      if (paintGraph) paintGraph(st);
       nodes.forEach(function (nd) {
         var o = byId[nd.id];
         var cls = ["node"];

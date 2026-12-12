@@ -38,6 +38,16 @@
     return null;
   }
   var trail = findTrail(NAV, PATH, []) || [];
+  // nav-data.js に無いページ(AtCoder の各問題など)は,パスが一致する一番近い親の下に置く
+  var extra = null;
+  if (!trail.length && PATH) {
+    var parent = PATH;
+    while (!trail.length && (parent = parent.replace(/[^\/]+\/$/, ""))) {
+      trail = findTrail(NAV, parent, []) || [];
+    }
+    var h1 = body.querySelector("h1");
+    if (trail.length) extra = h1 ? h1.textContent : document.title;
+  }
   var current = trail[trail.length - 1];
 
   // ---- テーマ ----
@@ -113,10 +123,14 @@
     var bc = el("nav", { class: "breadcrumb" }, [el("a", { href: ROOT, text: "トップ" })]);
     trail.forEach(function (node, i) {
       bc.appendChild(el("span", { class: "sep", text: "/" }));
-      bc.appendChild(i === trail.length - 1
+      bc.appendChild(i === trail.length - 1 && !extra
         ? el("span", { text: node.title })
         : el("a", { href: ROOT + node.path, text: node.title }));
     });
+    if (extra) {
+      bc.appendChild(el("span", { class: "sep", text: "/" }));
+      bc.appendChild(el("span", { text: extra }));
+    }
     main.insertBefore(bc, main.firstChild);
   }
 
